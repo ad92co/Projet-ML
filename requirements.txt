@@ -1,6 +1,7 @@
-# Tested with Python 3.13. Replace these with the versions from your own
-# Anaconda install (see README, section "Check your versions").
-numpy==2.5.3
-pandas==3.0.5
-scikit-learn==1.9.1
-matplotlib==3.11.2
+# Tested with Python 3.13.9 (Anaconda base environment).
+# scikit-learn must match: GroupKFold assigns groups to folds differently
+# across versions, which changes the CV folds and scores.
+numpy==2.3.5
+pandas==2.3.3
+scikit-learn==1.7.2
+matplotlib==3.10.6
