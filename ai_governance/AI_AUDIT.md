@@ -47,3 +47,39 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 ## Entries found by team members
 
 (Add here the flaws each of you finds when reviewing the AI's code or text.)
+
+## Flaw 6 - Model error compared with the wrong noise statistic
+
+- **Stage:** baseline notebook (`02_splits_and_baseline.ipynb`, section 4)
+- **AI output:** the notebook compared the RMSE of the linear regression with the *median* absolute difference between duplicate simulations, and concluded nothing about how close the baseline is to the best possible score.
+- **How it was found:** an RMSE and a median of absolute differences are not the same statistic. If each simulation has a noise of standard deviation sigma, the difference between two duplicates has a root mean square of sigma x sqrt(2). Recomputed: sigma = 0.070 for CL and 0.012 for CD. The best reachable R² is then about 0.97 for CL and 0.35 for CD, against 0.957 and 0.135 for the linear regression.
+- **Found by:** Clement Adam (review of module 1, 30/11/2026). Numbers reproduced with the AI assistant.
+- **Nuance:** the noise is concentrated in a few pairs (the top 5% of pairs give 64% of the squared differences for CL and 47% for CD), so the 0.35 ceiling assumes the whole dataset is as noisy as the duplicates.
+- **Fix:** planned. Add a noise estimate (sigma and maximum R²) to `src/data_prep.py` and correct the comparison in notebook 02.
+
+## Flaw 7 - Rounding to 6 decimals lets near-identical shapes cross the train/test split
+
+- **Stage:** data preparation (`src/data_prep.py`, `add_geometry_id`)
+- **AI output:** shapes were grouped by rounding the 8 CST coefficients to 6 decimals, presented as enough to prevent leakage.
+- **How it was found:** nearest-neighbour distance in CST space between test and training shapes. 81 test shapes have a training shape closer than 0.001, while the typical distance between neighbouring shapes is about 0.05. 22 shapes even have a neighbour closer than 0.000001: rounding split them because they fell on both sides of a rounding boundary.
+- **Found by:** Clement Adam (review of module 1, 30/11/2026). Numbers reproduced with the AI assistant.
+- **Nuance:** a random forest does not score better on these 81 test shapes than on the others (CL RMSE 0.090 vs 0.091; CD R² 0.05 vs 0.19), so this leak does not inflate the current scores. It is still a leak in principle and must be closed.
+- **Fix:** planned. Group shapes by distance (shapes closer than 0.001, chained, form one group): 1,630 groups instead of 1,915, at most 4 shapes per group.
+
+## Flaw 8 - Unsupported claim that most airfoils are cambered
+
+- **Stage:** exploratory analysis (`01_data_preparation.ipynb`, section 6)
+- **AI output:** the text said most airfoils in the dataset are cambered, without showing it.
+- **How it was found:** nothing in the notebook supported the claim.
+- **Found by:** Clement Adam (review of module 1, 30/11/2026).
+- **Check:** the claim turns out to be true: 87% of the shapes have CL > 0.05 at 0 deg, which a symmetric airfoil would not.
+- **Fix:** planned. Add this check to the notebook next to the sentence.
+
+## Flaw 9 - "Extreme values above 500" is one faulty simulation
+
+- **Stage:** exploratory analysis (`01_data_preparation.ipynb`, section 5)
+- **AI output:** the text said CL/CD has "a few extreme values (above 500)" caused by very small CD.
+- **How it was found:** counting the rows: only one row is above 500 (CL/CD = 536); the next largest value is 88.
+- **Found by:** Clement Adam (review of module 1, 30/11/2026).
+- **Check:** the row (Eppler 378 at 5 deg, CL = 1.26, CD = 0.0023) is not a physical extreme but a faulty simulation: on the same shape CD jumps from 0.017 to 0.058 and back to 0.012 between consecutive angles.
+- **Fix:** planned. Outlier analysis in notebook 01, and a decision (remove the row, remove the shape, or keep and flag) justified by the module owner.

@@ -19,4 +19,5 @@ The brief asks for one module per student. We are three, so the pipeline is spli
 
 | Date | Member | What was done |
 |---|---|---|
-| | | |
+| 29/11/2026 | Adrien Corboliou | Created the GitHub repository, cloned it and pushed the v0.1 tag (the v0.1 commit itself was made by the AI assistant); had notebooks 01 and 02 run on the group's Anaconda setup (the AI assistant drove VS Code); gave the package versions used in requirements.txt |
+| 30/11/2026 | Clement Adam | Review of module 1 (code and text): found flaws 6 to 9 in AI_AUDIT.md |
