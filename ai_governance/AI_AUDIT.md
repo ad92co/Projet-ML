@@ -64,7 +64,7 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** nearest-neighbour distance in CST space between test and training shapes. 81 test shapes have a training shape closer than 0.001, while the typical distance between neighbouring shapes is about 0.05. 22 shapes even have a neighbour closer than 0.000001: rounding split them because they fell on both sides of a rounding boundary.
 - **Found by:** Clement Adam (review of module 1, 30/11/2026). Numbers reproduced with the AI assistant.
 - **Nuance:** a random forest does not score better on these 81 test shapes than on the others (CL RMSE 0.090 vs 0.091; CD R² 0.05 vs 0.19), so this leak does not inflate the current scores. It is still a leak in principle and must be closed.
-- **Fix:** planned. Group shapes by distance (shapes closer than 0.001, chained, form one group): 1,630 groups instead of 1,915, at most 4 shapes per group.
+- **Fix:** done on 01/12/2026 (prompt 2 in PROMPT_LOG.md). Clement chose to compare the airfoil surfaces rebuilt from the CST coefficients instead of the coefficients themselves: two shapes whose surfaces differ by less than 0.1% of the chord, directly or through a chain, share one `geometry_id`. Result: 1,523 groups (largest: 4 distinct shapes). `check_geometry_grouping()` compares every pair of shapes by brute force: 0 close pairs are separated, against 413 with the old 6-decimal rounding. Same results on the group's Anaconda setup.
 
 ## Flaw 8 - Unsupported claim that most airfoils are cambered
 
@@ -83,3 +83,11 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **Found by:** Clement Adam (review of module 1, 30/11/2026).
 - **Check:** the row (Eppler 378 at 5 deg, CL = 1.26, CD = 0.0023) is not a physical extreme but a faulty simulation: on the same shape CD jumps from 0.017 to 0.058 and back to 0.012 between consecutive angles.
 - **Fix:** planned. Outlier analysis in notebook 01, and a decision (remove the row, remove the shape, or keep and flag) justified by the module owner.
+
+## Flaw 10 - File names counted as distinct shapes in the threshold table
+
+- **Stage:** choice of the grouping threshold (correction 1, module 1)
+- **AI output:** to help Clement choose the threshold, the assistant gave a table where the "largest group" column was described as a number of shapes: 6 shapes at 0.1% of the chord, 12 at 0.2%, 35 at 0.3%.
+- **How it was found:** when the same table was recomputed in notebook 01 with the final code, the largest groups held 4, 7 and 18 distinct shapes. The first table had counted file names, and several names describe the same shape.
+- **Found by:** the assistant, when writing notebook 01. **Verified by:**
+- **Fix:** notebook 01 counts distinct shapes. Clement's justification for the 0.1% threshold does not depend on the exact figure (the groups still grow quickly above 0.2%), so the decision is unchanged.
