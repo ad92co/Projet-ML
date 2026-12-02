@@ -108,3 +108,19 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **Found by:** the AI assistant (02/12/2026). Verified by: ______
 - **Fix:** the notebook says "upper-surface coefficients (`cst_5` to `cst_8`)". The code was always right.
 - **Lesson:** a physical interpretation must be checked against the code that defines the variables.
+
+## Flaw 13 - The test set was used to compute the noise ceiling
+
+- **Stage:** baseline notebook (`02_splits_and_baseline.ipynb`, section 4), code written by the AI assistant
+- **AI output:** the comparison with the noise called `noise_level(df)` and `noise_by_aoa(df)` on the whole data. Both use `duplicate_disagreement(df)`, which compares the `cl` and `cd` of every duplicate pair, and `noise_level` also computes the variance of the target on the whole data. The test targets were therefore read, although the notebook says the test set is not looked at before the final score, and a CV RMSE on training rows was compared with a sigma computed on training and test rows.
+- **How it was found:** Pierre Bireaud listed, for every code cell of notebook 02, which rows the computation uses, following the calls into `src/data_prep.py` (review method suggested by the assistant, without pointing to the cells). Cells 15 and 17 were the only ones that read the test targets.
+- **Found by:** Pierre Bireaud (02/12/2026).
+- **Fix:** `noise_level(df[train])` and `noise_by_aoa(df[train])`. Effect: small, sigma RMS goes from 0.0714 to 0.0705 (CL) and from 0.01224 to 0.01216 (CD); the R² ceilings become 0.970 and 0.327. The conclusions do not change. The noise table of notebook 01 stays on the whole cleaned data, as a description of the dataset; it is not used to compare or choose models. The report says so.
+
+## Flaw 14 - The nesting of the tree depth was lost in the comparison by angle
+
+- **Stage:** baseline notebook (`02_splits_and_baseline.ipynb`, section 4), code written by the AI assistant
+- **AI output:** the comparison by angle predicted every fold with `chosen[target]`, the depth chosen most often over the 5 outer folds. Fold k takes part in the choice made on the other folds, so it influences the depth it is then scored with: the nested cross-validation of section 2b was not kept in this cell.
+- **How it was found:** Pierre Bireaud checked, for each hyperparameter, on which data it was chosen and on which data the model using it was scored, in every cell where it is used.
+- **Found by:** Pierre Bireaud (02/12/2026).
+- **Fix:** each fold k is now predicted with the depth chosen without fold k (`tree_cv[target]["max_depth"]` of that fold). Effect: none for CL (depth 10 in every fold); for CD (depths 4, 4, 4, 6, 6) at most 0.0003 on the RMSE of an angle. A method error that does not change the conclusions.

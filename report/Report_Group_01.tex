@@ -34,7 +34,7 @@ We predict the lift coefficient $C_L$, the drag coefficient $C_D$ and the glide 
 $C_L$ & 0.0714 & 0.969 & 0.0081 & 0.9996\\
 $C_D$ & 0.0122 & 0.322 & 0.0011 & 0.994\\\bottomrule
 \end{tabular}
-\caption{Noise estimated from duplicate simulations (after cleaning).}
+\caption{Noise estimated from duplicate simulations (all cleaned data, descriptive). The comparison with the models in section 4 uses the training rows only.}
 \end{table}
 The two estimates differ by a factor of about 10: most duplicates agree, but the 5\% largest gaps make up 64\% ($C_L$) and 46\% ($C_D$) of the squared gaps. The noise also grows with the angle of attack (Figure~\ref{fig:noise}), so the constant-noise assumption only holds approximately. The low ceiling on $C_D$ comes from a minority of strongly disagreeing simulations, which suggests that some faulty simulations are still undetected.
 
@@ -88,7 +88,7 @@ $C_L/C_D$ & mean & 15.45 & 13.07 & 0.00 & 51.8\%\\
 
 Computing $C_L/C_D$ as the ratio of the linear $C_L$ and $C_D$ predictions gives $R^2 = 0.69$, about the same as predicting the ratio directly with a linear model (0.686); no predicted $C_D$ was negative.
 
-\textbf{Comparison with the noise.} Even a perfect model would have an RMSE equal to the noise $\sigma$. Figure~\ref{fig:rmse} compares the error of each model with $\sigma$, angle by angle.
+\textbf{Comparison with the noise.} Even a perfect model would have an RMSE equal to the noise $\sigma$. Figure~\ref{fig:rmse} compares the error of each model with $\sigma$, angle by angle; here $\sigma$ is computed on the training rows only ($0.0705$ for $C_L$, $0.0122$ for $C_D$), like the errors it is compared with.
 
 \begin{figure}[H]\centering
 \includegraphics[width=0.95\textwidth]{02_rmse_vs_noise_by_aoa.png}
@@ -96,7 +96,7 @@ Computing $C_L/C_D$ as the ratio of the linear $C_L$ and $C_D$ predictions gives
 \end{figure}
 
 \begin{itemize}
-\item \textbf{$C_L$ is almost solved by simple models.} The polynomial model is only 9\% above the RMS noise, and its $R^2$ (0.963) is close to the ceiling (0.969).
+\item \textbf{$C_L$ is almost solved by simple models.} The polynomial model is only 10\% above the RMS noise of the training rows, and its $R^2$ (0.963) is close to the ceiling (0.970).
 \item \textbf{The RMSE on $C_D$ measures the noise as much as the model.} All models stay 10 to 20\% above the RMS noise at every angle and follow its rise at high angles. The 5\% largest squared errors of the polynomial model make up 52\% of the total for $C_D$ (64\% for $C_L$), the same pattern as the gaps between duplicates.
 \item \textbf{There is still room on the bulk of the data.} The robust noise is 5 to 10 times lower than every model error, so better models can still gain a lot on most cases, especially for $C_D$. The MAE and the median relative error, less sensitive to the few aberrant simulations, must be read alongside the RMSE when comparing models.
 \item The tree is worse than the polynomial on $C_L$: it predicts by steps a quantity that grows smoothly with the angle.
