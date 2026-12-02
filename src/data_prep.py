@@ -24,6 +24,13 @@ SURFACE_TOL = 0.001
 # Number of chord positions used to compare two surfaces.
 N_CHORD_POINTS = 401
 
+# Reynolds number of all the simulations (Agarwal et al., 2024).
+REYNOLDS = 1e5
+# Lower bound on the drag coefficient: laminar skin friction of a flat plate
+# on both faces (Blasius), 2 * 1.328 / sqrt(Re) = 0.0084 at Re = 1e5. An airfoil
+# also has pressure drag, so a CD below this value is physically impossible.
+CD_MIN_BLASIUS = 2 * 1.328 / np.sqrt(REYNOLDS)
+
 
 def load_raw(path=RAW_CSV):
     """Read the original CSV and give the columns short, consistent names."""
@@ -103,6 +110,15 @@ def check_geometry_grouping(df, tol=SURFACE_TOL, chunk=25):
     return n_separated // 2
 
 
+def find_faulty_rows(df, cd_min=CD_MIN_BLASIUS):
+    """Return the rows whose CD is below the Blasius bound.
+
+    Each row is one simulation (one file, one angle). The rule only looks at
+    the value itself, never at the train/test split.
+    """
+    return df[df["cd"] < cd_min]
+
+
 def clean(df):
     """Apply the cleaning rules and return the clean table plus a log."""
     log = {"rows_in": len(df)}
@@ -116,6 +132,15 @@ def clean(df):
     n = len(out)
     out = out[out["cd"] > 0]
     log["non_positive_cd_removed"] = n - len(out)
+
+    # Faulty simulations: a file with at least one physically impossible CD
+    # is removed entirely, because its other angles are unreliable too.
+    # This is done before grouping, so removed files do not shape the groups.
+    faulty_files = find_faulty_rows(out)["airfoil"].unique()
+    n = len(out)
+    out = out[~out["airfoil"].isin(faulty_files)]
+    log["faulty_files_removed"] = len(faulty_files)
+    log["faulty_rows_removed"] = n - len(out)
 
     out = add_geometry_id(out)
     out["cl_cd"] = out["cl"] / out["cd"]

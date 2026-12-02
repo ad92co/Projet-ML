@@ -64,7 +64,7 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** nearest-neighbour distance in CST space between test and training shapes. 81 test shapes have a training shape closer than 0.001, while the typical distance between neighbouring shapes is about 0.05. 22 shapes even have a neighbour closer than 0.000001: rounding split them because they fell on both sides of a rounding boundary.
 - **Found by:** Clement Adam (review of module 1, 30/11/2026). Numbers reproduced with the AI assistant.
 - **Nuance:** a random forest does not score better on these 81 test shapes than on the others (CL RMSE 0.090 vs 0.091; CD R² 0.05 vs 0.19), so this leak does not inflate the current scores. It is still a leak in principle and must be closed.
-- **Fix:** done on 01/12/2026 (prompt 2 in PROMPT_LOG.md). Clement chose to compare the airfoil surfaces rebuilt from the CST coefficients instead of the coefficients themselves: two shapes whose surfaces differ by less than 0.1% of the chord, directly or through a chain, share one `geometry_id`. Result: 1,523 groups (largest: 4 distinct shapes). `check_geometry_grouping()` compares every pair of shapes by brute force: 0 close pairs are separated, against 413 with the old 6-decimal rounding. Same results on the group's Anaconda setup.
+- **Fix:** done on 01/12/2026 (prompt 2 in PROMPT_LOG.md). Clement chose to compare the airfoil surfaces rebuilt from the CST coefficients instead of the coefficients themselves: two shapes whose surfaces differ by less than 0.1% of the chord, directly or through a chain, share one `geometry_id`. Result: 1,523 groups (largest: 4 distinct shapes). `check_geometry_grouping()` compares every pair of shapes by brute force: 0 close pairs are separated, against 413 with the old 6-decimal rounding. Same results on the group's Anaconda setup. After correction 2 removed 11 faulty files, the same test on the old rounding finds 410 separated pairs instead of 413.
 
 ## Flaw 8 - Unsupported claim that most airfoils are cambered
 
@@ -82,7 +82,7 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** counting the rows: only one row is above 500 (CL/CD = 536); the next largest value is 88.
 - **Found by:** Clement Adam (review of module 1, 30/11/2026).
 - **Check:** the row (Eppler 378 at 5 deg, CL = 1.26, CD = 0.0023) is not a physical extreme but a faulty simulation: on the same shape CD jumps from 0.017 to 0.058 and back to 0.012 between consecutive angles.
-- **Fix:** planned. Outlier analysis in notebook 01, and a decision (remove the row, remove the shape, or keep and flag) justified by the module owner.
+- **Fix:** data part done on 02/12/2026 (prompt 3 in PROMPT_LOG.md). Clement chose a physical rule: a CD below the Blasius bound (2 x 1.328 / sqrt(Re) = 0.0084 at Re = 1e5) is impossible, and every file with such a value is removed entirely. 11 files and 104 rows are removed, Eppler 378 included; the largest CL/CD is now 62.1 and the smallest CD 0.0087. The wrong sentence of section 5 ("above 500") is still to be rewritten (correction 4).
 
 ## Flaw 10 - File names counted as distinct shapes in the threshold table
 

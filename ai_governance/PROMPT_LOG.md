@@ -98,3 +98,51 @@ The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per
 - **Constraints given to the model:** data schema; targets must not be used for grouping; reproducible ids; package versions; no double Python loop; same function name and column.
 - **What came back:** `cst_surfaces()` (surfaces rebuilt with the dataset authors' CST formula), a new `add_geometry_id()` (surface gap below 0.1% of the chord, chained with `connected_components`), an independent brute-force test `check_geometry_grouping()`, an updated section 3 of notebook 01, and the limits of the method (401 chord points, zero trailing-edge thickness, chaining). 1,523 groups, largest group of 4 distinct shapes, 0 close pairs separated (413 with the old rounding). The function signature changed from `decimals` to `tol`, so the threshold table of notebook 01 was rewritten too.
 - **What we kept, changed or rejected, and why:** Clement reviewed the code, ran notebook 01 on the group's Anaconda setup (same 1,523 groups) and kept everything as is. The assistant found an error in its own threshold table while doing this work (flaw 10).
+
+### Prompt 3 - Correction 2: faulty simulations
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 01/12/2026. Typed by Adrien Corboliou on the group's computer, with Clement present; the decision is Clement's.
+- **Goal:** detect the faulty simulations (such as Eppler 378 at 5 deg, CL/CD = 536) and decide what to do with them (flaw 9).
+- **How the prompt was built:** the assistant proposed a framed prompt and, on request, two detection rules with figures: P, a physical lower bound on CD (Blasius, 11 rows); S, CD spikes compared with the neighbouring angles (353 rows). It also listed three treatments: remove the rows, remove the whole files, or keep and flag them. The framed prompt sent with Clement's decision was:
+
+  ```
+  Contexte : module 1, fichier src/data_prep.py (fonction clean) et notebook
+  01_data_preparation.ipynb. Données : 33 705 lignes, une ligne par fichier
+  de profil (airfoil) et par incidence (aoa, -4 à 8), cibles cl et cd, à
+  Re = 1e5. Une ligne a CL/CD = 536 (Eppler 378, aoa = 5, cd = 0,0023) :
+  c'est une simulation défaillante. 11 lignes ont un CD inférieur à la
+  borne de Blasius (2,656/racine(Re) = 0,0084) et 353 lignes ont un CD
+  plus de 3 fois plus grand ou plus petit que la moyenne de leurs deux
+  voisins.
+
+  Décision : je détecte les simulations défaillantes avec la règle P, et je
+  retire tous les fichiers concernés, parce que [justification ci-dessous].
+
+  Contraintes :
+  - la règle n'utilise que la courbe de chaque fichier pris seul, jamais
+    le découpage train/test ;
+  - elle est appliquée à tout le jeu de données, avant le découpage ;
+  - afficher combien de lignes, de fichiers et de geometry_id sont
+    concernés, et lesquels ;
+  - mettre à jour le journal renvoyé par clean() ;
+  - ne pas changer le nom des colonnes existantes.
+
+  Attendu :
+  1. le code dans src/data_prep.py, commenté ;
+  2. une cellule de notebook qui montre 2 ou 3 exemples détectés,
+     dont Eppler 378 ;
+  3. une phrase prudente pour le rapport sur l'effet de ce nettoyage
+     sur le jeu de test.
+  ```
+
+- **Clement's decision (verbatim):**
+
+  ```
+  Clément choisit la règle P seule et voici sa justification (reformule la si besoin) : En aérodynamique, les coefficients ne s'analysent pas de manière isolée mais sous forme de polaires continues ($C_L = f(\alpha)$, $C_D = f(C_L)$). Si un point présente une valeur physiquement impossible, c'est le signe d'un échec de convergence du solveur ou d'une corruption dans le fichier de simulation pour ce cas précis. Conserver les autres incidences d'un fichier corrompu risque d'introduire des biais ou des discontinuités aberrantes dans le modèle de machine learning. Comme le mentionne l'exemple de l'Eppler 378, les autres lignes de ces fichiers tendent de toute façon à être douteuses.
+  ```
+
+- **Constraints given to the model:** detection on each file alone, never on the split; applied to the whole dataset before the split; report what is removed; update the cleaning log; keep the column names.
+- **What came back:** before coding, the assistant checked the last sentence of the justification on the 11 flagged files: their other angles have 11.8% of CD spikes against 1.5% in the other files, and the 11 shapes all remain in the dataset through another file. It proposed a shorter justification with these figures, which Clement validated (it is the text of notebook 01). Code: constants `REYNOLDS` and `CD_MIN_BLASIUS`, a function `find_faulty_rows()`, the removal of whole files in `clean()` before the shapes are grouped, and a "Faulty simulations" part in notebook 01 with the evidence, the Eppler 378 curve and a paragraph on the effect on the test set. Result: 33,601 rows, 11 files and 104 rows removed, groups unchanged (1,523).
+- **What we kept, changed or rejected, and why:** Clement and Adrien reviewed the code and ran notebook 01 on the group's Anaconda setup (the cleaned file is identical to the assistant's run). Kept as is.

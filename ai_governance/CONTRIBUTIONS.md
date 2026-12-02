@@ -22,3 +22,4 @@ The brief asks for one module per student. We are three, so the pipeline is spli
 | 29/11/2026 | Adrien Corboliou | Created the GitHub repository, cloned it and pushed the v0.1 tag (the v0.1 commit itself was made by the AI assistant); had notebooks 01 and 02 run on the group's Anaconda setup (the AI assistant drove VS Code); gave the package versions used in requirements.txt |
 | 30/11/2026 | Clement Adam | Review of module 1 (code and text): found flaws 6 to 9 in AI_AUDIT.md |
 | 01/12/2026 | Clement Adam | Correction 1: chose and justified grouping shapes by surface gap (< 0.1% of the chord); reviewed and ran the code written by the AI assistant (prompt 2, fixes flaw 7) |
+| 02/12/2026 | Clement Adam | Correction 2: chose the Blasius lower bound on CD and the removal of whole faulty files, with a physical justification; reviewed and ran the code written by the AI assistant (prompt 3, fixes the data part of flaw 9) |
