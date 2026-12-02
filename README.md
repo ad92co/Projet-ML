@@ -18,9 +18,9 @@ ai_governance/       CONTRIBUTIONS.md, PROMPT_LOG.md, AI_AUDIT.md
 
 ## How to run
 
-1. Open the `DS_Project` folder in VS Code (File > Open Folder). Install the Python and Jupyter extensions if VS Code asks.
+1. Open the project folder in VS Code (File > Open Folder). Install the Python and Jupyter extensions if VS Code asks.
 2. Open a notebook and choose the Anaconda Python as kernel (top right: Select Kernel > Python Environments > base).
-3. Run the notebooks in order with "Run All": `01`, then `02`, then `03`. Notebook 01 writes the clean data, notebook 02 writes the split that every model uses.
+3. Run the notebooks in order with "Run All": `01`, then `02`. Notebook 01 writes the clean data, notebook 02 writes the split that every model uses. (Notebook `03`, advanced models, comes in week 3.)
 
 Jupyter in Anaconda Prompt (`jupyter notebook`) works the same way.
 
@@ -34,14 +34,16 @@ In Anaconda Prompt, run:
 python -c "import sys, numpy, pandas, sklearn, matplotlib; print(sys.version); print('numpy', numpy.__version__); print('pandas', pandas.__version__); print('scikit-learn', sklearn.__version__); print('matplotlib', matplotlib.__version__)"
 ```
 
-Copy the versions into `requirements.txt` before submitting.
+They must match `requirements.txt` (in particular scikit-learn 1.7.2, which fixes the cross-validation folds).
 
 ## Main methodological choices
 
-- Rows are grouped by shape (`geometry_id`, CST coefficients rounded to 6 decimals), not by file name: 2,946 names correspond to 1,915 shapes. A split by name would put 332 shapes in both train and test.
-- 20% of the shapes form the test set, scored once at the end. The rest uses 5-fold `GroupKFold`.
-- Scaling and any feature selection are fitted inside a pipeline, on the training fold only.
+- 11 files with a physically impossible drag (below the Blasius flat-plate bound) are removed entirely: 33,601 rows are left.
+- Rows are grouped by shape (`geometry_id`): two files whose rebuilt surfaces differ by less than 0.1% of the chord are the same shape. 2,935 names correspond to 1,523 shapes. A split by name would put 421 shapes in both train and test.
+- 20% of the shapes form the test set, scored once at the end of the project. The rest uses 5-fold `GroupKFold`; the fold of each row is saved in `data/processed/splits.csv`.
+- Scaling and polynomial features are fitted inside a pipeline, on the training folds only; the tree depth is chosen by nested cross-validation.
+- The noise between duplicate simulations gives the best reachable score: R² about 0.97 for CL and 0.32 for CD (RMS estimate).
 
 ## Use of AI
 
-Version 0.1 of this repository (code, notebooks and governance templates) was drafted with an AI assistant (Claude, Anthropic). Each module owner reviews, tests and rewrites their module; the prompts are logged in `ai_governance/PROMPT_LOG.md` and the AI mistakes we found in `ai_governance/AI_AUDIT.md`. Every change after v0.1 is a separate commit.
+The code, notebooks and report were drafted with an AI assistant (Claude, Anthropic). Each module owner took the methodological decisions and reviewed and ran their module; the prompts are logged in `ai_governance/PROMPT_LOG.md` and the AI mistakes we found in `ai_governance/AI_AUDIT.md`.

@@ -1,55 +1,19 @@
 # Prompt log
 
-The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per student, showing how the prompt constrained the model (data schema, assumptions, leakage guardrails). Copy the prompt as it was sent, not a cleaned-up version.
+The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per student, showing how the prompt constrained the model (data schema, assumptions, leakage guardrails). Prompts and decisions are copied as they were sent. They were typed by Adrien Corboliou on the group's computer, with the member concerned present; the decisions are that member's.
 
-## Template
+## Main prompts (6)
 
-### Prompt N - [short title]
-
-- **Member:**
-- **Module:**
-- **Tool and date:**
-- **Goal:**
-- **Prompt (verbatim):**
-
-  ```
-  ```
-
-- **Constraints given to the model:** schema of the data (column names, types, ranges), assumptions, what it must not do (e.g. "do not split by airfoil name", "fit the scaler on the training fold only").
-- **What came back:**
-- **What we kept, changed or rejected, and why:**
-
----
+| # | Member | Topic |
+|---|---|---|
+| 2 | Clement Adam | Grouping shapes by surface distance (leakage between train and test) |
+| 3 | Clement Adam | Faulty simulations (Blasius bound) |
+| 8 | Clement Adam | Inputs analysis on the training split only |
+| 6 | Pierre Bireaud | Train/test split and folds |
+| 7 | Pierre Bireaud | Noise comparison, test set policy, new baselines |
+| 9 | Adrien Corboliou | Week 2 deliverables and report |
 
 ## Entries
-
-(One entry per student at least. Write them as you work, not at the end.)
-
-### Prompt 1 - Review of module 1 (data preparation)
-
-- **Member:** Clement Adam
-- **Module:** 1 - Data preparation
-- **Tool and date:** Claude (Anthropic), 30/11/2026. Clement's text was sent by Adrien Corboliou in the group's Claude session, without changes.
-- **Goal:** get explanations on the notions Clement did not understand, and have his doubts about the v0.1 code and text checked.
-- **Prompt (verbatim):**
-
-  ```
-  Ce que Clément n'a pas compris
-
-  Fuite de données (data leakage) : une information du test qui passe dans l'entraînement et gonfle les scores.
-  GroupKFold / GroupShuffleSplit : découpage par forme, pour qu'une même forme ne soit jamais à la fois en entraînement et en test.
-  Baseline « moyenne » : un modèle qui prédit toujours la moyenne. Tout modèle utile doit faire mieux.
-
-  Ce qu'il trouve discutable
-
-  La comparaison au bruit est fausse (notebook 02) : elle compare un RMSE à une médiane d'écarts. En corrigeant, le bruit est d'environ 0,07 pour CL et 0,012 pour CD. La régression linéaire est donc déjà proche du plafond, surtout sur CD (R² max ≈ 0,35, linéaire = 0,14).
-  Fuite résiduelle : arrondir à 6 décimales laisse passer des formes presque identiques entre train et test (81 formes de test ont un voisin du train très proche).
-  Affirmations non vérifiées dans les textes : « most airfoils here are cambered » n'est pas démontré, et « valeurs extrêmes au-dessus de 500 » ne concerne qu'une seule ligne.
-  ```
-
-- **Constraints given to the model:** none written in the prompt. The prompt gives Clement's own figures, so the model had to check them rather than produce new ones. Next prompts should state the data schema and the guardrails explicitly (see template).
-- **What came back:** explanations of the three notions with examples from the project; all three criticisms confirmed with the data; two nuances added (the noise is concentrated in a few pairs; the near-duplicate shapes do not inflate the current scores); the CL/CD = 536 row identified as a faulty simulation; a proposed fix (grouping shapes by distance, 1,630 groups).
-- **What we kept, changed or rejected, and why:** kept the four flaws (see AI_AUDIT.md, flaws 6 to 9). The decision on the faulty simulations is left to Clement and will be justified in notebook 01.
 
 ### Prompt 2 - Correction 1: group shapes by surface distance
 
@@ -147,6 +111,111 @@ The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per
 - **What came back:** before coding, the assistant checked the last sentence of the justification on the 11 flagged files: their other angles have 11.8% of CD spikes against 1.5% in the other files, and the 11 shapes all remain in the dataset through another file. It proposed a shorter justification with these figures, which Clement validated (it is the text of notebook 01). Code: constants `REYNOLDS` and `CD_MIN_BLASIUS`, a function `find_faulty_rows()`, the removal of whole files in `clean()` before the shapes are grouped, and a "Faulty simulations" part in notebook 01 with the evidence, the Eppler 378 curve and a paragraph on the effect on the test set. Result: 33,601 rows, 11 files and 104 rows removed, groups unchanged (1,523).
 - **What we kept, changed or rejected, and why:** Clement and Adrien reviewed the code and ran notebook 01 on the group's Anaconda setup (the cleaned file is identical to the assistant's run). Kept as is.
 
+### Prompt 8 - Correction 5: mutual information, collinearity and geometric descriptors
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Clement present; the decisions are Clement's.
+- **Goal:** study the inputs (mutual information with the targets, collinearity of the CST coefficients) on the training split only, after the split of module 2 was regenerated.
+- **How the prompt was built:** the assistant computed the figures on the training split and found a trap: duplicate rows (same shape in several files, same inputs) bias the nearest-neighbour estimator of `mutual_info_regression`, which made the CST coefficients look 2 to 4 times more informative about CD (control with shuffled CD close to 0). It gave the VIF (1.4 to 2.9) and largest correlation (0.71), proposed three uses (A keep the 9 inputs, B remove low-MI inputs, C add geometric descriptors), and pointed out that section 7 of notebook 01 used the whole data, test set included. Clement answered:
+
+  ```
+  Décision :
+  - information mutuelle calculée sur une ligne par (forme, incidence) avec la moyenne, parce que cela évite le biais des k-plus proches voisins induit par les doublons stricts (qui surestime artificiellement l'importance des CST) tout en réduisant le bruit de mesure ;
+  - colinéarité : aucune variable retirée, parce que les VIF (entre 1,4 et 2,9) et les corrélations maximales (0,71) restent bien en deçà des seuils d'alerte, confirmant une colinéarité faible qui ne justifie pas de dégrader la parampréisation géométrique ;
+  - usage : option A, avec l'option C, parce que conserver les 9 entrées initiales évite de déformer la parampréisation CST au stade exploratoire tout en enrichissant utilement l'espace de représentation par des descripteurs physiques (épaisseur et cambrure maximales) testables ultérieurement ;
+  - section 7 sur le jeu d'entraînement seul : oui, parce que baser l'analyse de corrélation sur l'ensemble des données (y compris le test) constituerait une fuite d'information méthodologique.
+  ```
+
+- **What came back:** in `src/data_prep.py`: `geometric_features()` (maximum thickness, maximum camber and their chord positions, from the CST surfaces), added to the clean file by `clean()` but kept out of `FEATURES`; `one_row_per_case()`, `mutual_info_table()` and `vif()`. Notebook 01, section 7 rewritten on the training split (same split as `splits.csv`, checked in the notebook): correlations, mutual information on one row per case next to the biased raw estimate and the shuffled control, CST collinearity per shape, and VIF with the geometric descriptors. Summary updated (flaw 11).
+- **What we kept, changed or rejected, and why:** kept. Notebook 01 was run on the group's Anaconda setup. New finding reported to the group: the geometric descriptors are functions of the CST, so stacking them on the CST makes the VIF jump (185 for the maximum thickness); module 3 should test them as an alternative description of the shape or with tree models. The assistant also corrected its own explanation that swapped upper and lower surfaces (flaw 12).
+
+### Prompt 6 - Module 2: train/test split and cross-validation folds
+
+- **Member:** Pierre Bireaud
+- **Module:** 2 - Evaluation protocol and baselines
+- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Pierre present; the decision is Pierre's.
+- **Goal:** decide the split again after the cleaning of module 1 (new `geometry_id`, 104 rows removed), and regenerate `data/processed/splits.csv`.
+- **How the prompt was built:** the assistant gave the figures needed to choose (33,601 rows, 1,523 shapes; for 15/20/25% test: about 229/305/381 shapes and a spread of the test mean of CL of 0.013/0.008/0.007 over 30 draws; 5 folds of about 243 shapes or 10 folds of about 121), recalled that grouping by `geometry_id` is required, that the fold assignment of `GroupKFold` depends on the scikit-learn version, and that `GroupKFold` can shuffle since version 1.6. Pierre answered with this decision:
+
+  ```
+  Décision : je garde / je change le découpage : test = 20 %,
+  graine = 42, 5 plis GroupKFold sans shuffle,
+  toujours groupés par geometry_id, parce que [ce paramétrage offre un compromis optimal : 20 % garantit une stabilité suffisante de l'évaluation sur le test sans amputer excessivement la base d'apprentissage, 5 plis limitent le coût de calcul des hyperparamètres d'Adrien tout en conservant des plis robustes, et le stockage explicite des assignations dans splits.csv sécurise la reproductibilité inter-modules en évitant toute divergence liée aux versions de scikit-learn].
+  ```
+
+- **What came back:** no change was needed in `src/evaluation.py` (it already used these settings). The decision and its figures were added to section 1 of notebook 02, with a check that `splits.csv` has one row per row of the cleaned data. Notebook 02 was run on the group's Anaconda setup (scikit-learn 1.7.2): 305 test shapes (6,869 rows), 5 folds of 243 or 244 shapes, no shape in two places, 421 shapes would leak with a split by name. Baselines on the cleaned data (CV R²): linear regression 0.956 (CL), 0.135 (CD), 0.686 (CL/CD).
+- **What we kept, changed or rejected, and why:** kept as Pierre decided. The noise comparison of section 4 (flaw 6) is still to be fixed in the next step.
+
+### Prompt 7 - Module 2: noise comparison, test set policy and new baselines
+
+- **Member:** Pierre Bireaud
+- **Module:** 2 - Evaluation protocol and baselines
+- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Pierre present; the decisions are Pierre's.
+- **Goal:** fix the noise comparison of notebook 02 (end of flaw 6), decide how the test set is shown, and add baselines.
+- **How the prompt was built:** the assistant gave a table of the linear model's CV RMSE and R² next to the RMS and robust noise and the two R² ceilings, explained why sigma is the floor of the RMSE, pointed out that notebook 02 showed test scores while saying the test set is only used at the end, and proposed a degree 2 or 3 polynomial and a decision tree. Pierre answered:
+
+  ```
+  Décision :
+  - bruit : je compare le RMSE à σ RMS et robuste, avec
+    le détail par incidence, parce que le RMS fixe le plafond strict du jeu de test global tandis que le robuste isole le potentiel du modèle hors simulations aberrantes, et le détail par incidence permet de vérifier si l'erreur du modèle suit la hausse physique du bruit aux forts angles d'attaque (décrochage) ;
+  - test : option A, parce que masquer les scores de test dans les tableaux intermédiaires garantit une séparation stricte entre validation et évaluation finale, rendant la démarche méthodologiquement irréprochable lors de la soutenance ;
+  - baselines ajoutées : les deux (régression polynomiale de degré 2 et arbre de décision),
+    réglages fixés pour le degré polynomial (degré 2, cohérent avec la physique parabolique de la traînée) et choisis en validation croisée pour la profondeur de l'arbre, parce que la régression polynomiale capte la courbure de CD à moindre coût et que l'arbre offre un premier repère non linéaire direct avant le passage aux modèles avancés d'Adrien.
+  ```
+
+- **What came back:** in `src/evaluation.py`, `evaluate_model()` no longer scores the test set unless `score_test=True`; two new functions, `oof_predictions()` (out-of-fold predictions) and `nested_cv_select()`. For the tree, the assistant chose nested cross-validation rather than choosing the depth and scoring on the same folds, which would make the score slightly optimistic; this is explained in the notebook. Notebook 02: Pierre's decisions, the four baselines (CV only), the depth curve, the comparison with both sigmas overall and by angle (figure `02_rmse_vs_noise_by_aoa.png`), an interpretation and an updated summary. Run on the group's Anaconda setup: polynomial degree 2 is the best baseline (CV R² 0.963 for CL, 0.176 for CD, 0.762 for CL/CD); depths chosen: 10 (CL), 4 to 6 (CD), 6 to 8 (CL/CD).
+- **What we kept, changed or rejected, and why:** kept. Finding reported by the assistant and checked in the notebook: every model stays 10 to 20% above the RMS noise at every angle, and the 5% largest squared errors make up 64% (CL) and 52% (CD) of the total, close to the duplicate gaps. RMSE and R² on CD therefore measure the noise as much as the model; the MAE and the median relative error must be read alongside them in module 3.
+
+### Prompt 9 - Week 2 deliverables and report
+
+- **Member:** Adrien Corboliou
+- **Module:** 3 (owner) - here the week 2 report and the submission
+- **Tool and date:** Claude (Anthropic), 02/12/2026.
+- **Goal:** check what the week 2 deliverable requires, find what was missing, and draft the report.
+- **Prompt (verbatim):**
+
+  ```
+  Vérifions d'abord quels sont les livrables de la partie week 2 et si nous avons ce qu'il faut pour les compléter, alors créons ces livrables car il faut que je les rende pour ce soir.
+  ```
+
+  Then, to the assistant's questions: group number 01; keep 6 main prompts and move the others to an annex; Pierre and Adrien each review a part themselves to find a real AI error; leave the week 3 notebook (03) out of the zip, because it was computed on the data before the corrections.
+- **Constraints given to the model:** follow the Lab 5 brief (week 2: clean data, baseline, first results; zip structure; English); no test-set score anywhere (Pierre's decision); every figure in the report must come from the notebooks run on our setup; declare the use of AI.
+- **What came back:** a gap check against the brief (no report, 8 prompts instead of 4-6, no prompt from Adrien, no AI error found by Pierre or Adrien, notebook 03 out of date, outdated README), a 4-page report built from `results/baseline_scores.csv` and the notebook outputs, and the zip.
+- **What we kept, changed or rejected, and why:** see AI_AUDIT.md for the error Adrien found when reviewing the report.
+
+---
+
+## Other logged interactions
+
+Kept for transparency; they are smaller steps of the same work.
+
+### Prompt 1 - Review of module 1 (data preparation)
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 30/11/2026. Clement's text was sent by Adrien Corboliou in the group's Claude session, without changes.
+- **Goal:** get explanations on the notions Clement did not understand, and have his doubts about the v0.1 code and text checked.
+- **Prompt (verbatim):**
+
+  ```
+  Ce que Clément n'a pas compris
+
+  Fuite de données (data leakage) : une information du test qui passe dans l'entraînement et gonfle les scores.
+  GroupKFold / GroupShuffleSplit : découpage par forme, pour qu'une même forme ne soit jamais à la fois en entraînement et en test.
+  Baseline « moyenne » : un modèle qui prédit toujours la moyenne. Tout modèle utile doit faire mieux.
+
+  Ce qu'il trouve discutable
+
+  La comparaison au bruit est fausse (notebook 02) : elle compare un RMSE à une médiane d'écarts. En corrigeant, le bruit est d'environ 0,07 pour CL et 0,012 pour CD. La régression linéaire est donc déjà proche du plafond, surtout sur CD (R² max ≈ 0,35, linéaire = 0,14).
+  Fuite résiduelle : arrondir à 6 décimales laisse passer des formes presque identiques entre train et test (81 formes de test ont un voisin du train très proche).
+  Affirmations non vérifiées dans les textes : « most airfoils here are cambered » n'est pas démontré, et « valeurs extrêmes au-dessus de 500 » ne concerne qu'une seule ligne.
+  ```
+
+- **Constraints given to the model:** none written in the prompt. The prompt gives Clement's own figures, so the model had to check them rather than produce new ones. Next prompts should state the data schema and the guardrails explicitly (see template).
+- **What came back:** explanations of the three notions with examples from the project; all three criticisms confirmed with the data; two nuances added (the noise is concentrated in a few pairs; the near-duplicate shapes do not inflate the current scores); the CL/CD = 536 row identified as a faulty simulation; a proposed fix (grouping shapes by distance, 1,630 groups).
+- **What we kept, changed or rejected, and why:** kept the four flaws (see AI_AUDIT.md, flaws 6 to 9). The decision on the faulty simulations is left to Clement and will be justified in notebook 01.
+
 ### Prompt 4 - Correction 3: noise level of the simulations
 
 - **Member:** Clement Adam
@@ -201,59 +270,3 @@ The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per
 - **How the prompt was built:** the assistant first computed the figures on the cleaned data, then proposed the two new texts. Clement had no objection to the wording, so the texts are the assistant's proposal, accepted as is.
 - **What came back:** (1) section 5: the "above 500" sentence is replaced by a cell with the quantiles of CL/CD after cleaning (maximum 62.1) and a sentence saying the old extreme value came from one faulty simulation. (2) section 6: a cell computes CL at 0 deg per shape (median 0.264; 90.8% of shapes above 0; 86.6% above 0.05), and the text now says only that camber is common in this dataset.
 - **What we kept, changed or rejected, and why:** the assistant dropped, on its own, the claim that the CD minimum is close to the zero-lift angle, because nothing in the notebook supported it. It also checked a first wording against the CL noise: the 0.05 threshold is below sigma = 0.07, so the median and the 91% are put forward. A median of 0.264 was first written as "0.27" in the text; it was caught when reading the outputs and corrected.
-
-### Prompt 6 - Module 2: train/test split and cross-validation folds
-
-- **Member:** Pierre Bireaud
-- **Module:** 2 - Evaluation protocol and baselines
-- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Pierre present; the decision is Pierre's.
-- **Goal:** decide the split again after the cleaning of module 1 (new `geometry_id`, 104 rows removed), and regenerate `data/processed/splits.csv`.
-- **How the prompt was built:** the assistant gave the figures needed to choose (33,601 rows, 1,523 shapes; for 15/20/25% test: about 229/305/381 shapes and a spread of the test mean of CL of 0.013/0.008/0.007 over 30 draws; 5 folds of about 243 shapes or 10 folds of about 121), recalled that grouping by `geometry_id` is required, that the fold assignment of `GroupKFold` depends on the scikit-learn version, and that `GroupKFold` can shuffle since version 1.6. Pierre answered with this decision:
-
-  ```
-  Décision : je garde / je change le découpage : test = 20 %,
-  graine = 42, 5 plis GroupKFold sans shuffle,
-  toujours groupés par geometry_id, parce que [ce paramétrage offre un compromis optimal : 20 % garantit une stabilité suffisante de l'évaluation sur le test sans amputer excessivement la base d'apprentissage, 5 plis limitent le coût de calcul des hyperparamètres d'Adrien tout en conservant des plis robustes, et le stockage explicite des assignations dans splits.csv sécurise la reproductibilité inter-modules en évitant toute divergence liée aux versions de scikit-learn].
-  ```
-
-- **What came back:** no change was needed in `src/evaluation.py` (it already used these settings). The decision and its figures were added to section 1 of notebook 02, with a check that `splits.csv` has one row per row of the cleaned data. Notebook 02 was run on the group's Anaconda setup (scikit-learn 1.7.2): 305 test shapes (6,869 rows), 5 folds of 243 or 244 shapes, no shape in two places, 421 shapes would leak with a split by name. Baselines on the cleaned data (CV R²): linear regression 0.956 (CL), 0.135 (CD), 0.686 (CL/CD).
-- **What we kept, changed or rejected, and why:** kept as Pierre decided. The noise comparison of section 4 (flaw 6) is still to be fixed in the next step.
-
-### Prompt 7 - Module 2: noise comparison, test set policy and new baselines
-
-- **Member:** Pierre Bireaud
-- **Module:** 2 - Evaluation protocol and baselines
-- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Pierre present; the decisions are Pierre's.
-- **Goal:** fix the noise comparison of notebook 02 (end of flaw 6), decide how the test set is shown, and add baselines.
-- **How the prompt was built:** the assistant gave a table of the linear model's CV RMSE and R² next to the RMS and robust noise and the two R² ceilings, explained why sigma is the floor of the RMSE, pointed out that notebook 02 showed test scores while saying the test set is only used at the end, and proposed a degree 2 or 3 polynomial and a decision tree. Pierre answered:
-
-  ```
-  Décision :
-  - bruit : je compare le RMSE à σ RMS et robuste, avec
-    le détail par incidence, parce que le RMS fixe le plafond strict du jeu de test global tandis que le robuste isole le potentiel du modèle hors simulations aberrantes, et le détail par incidence permet de vérifier si l'erreur du modèle suit la hausse physique du bruit aux forts angles d'attaque (décrochage) ;
-  - test : option A, parce que masquer les scores de test dans les tableaux intermédiaires garantit une séparation stricte entre validation et évaluation finale, rendant la démarche méthodologiquement irréprochable lors de la soutenance ;
-  - baselines ajoutées : les deux (régression polynomiale de degré 2 et arbre de décision),
-    réglages fixés pour le degré polynomial (degré 2, cohérent avec la physique parabolique de la traînée) et choisis en validation croisée pour la profondeur de l'arbre, parce que la régression polynomiale capte la courbure de CD à moindre coût et que l'arbre offre un premier repère non linéaire direct avant le passage aux modèles avancés d'Adrien.
-  ```
-
-- **What came back:** in `src/evaluation.py`, `evaluate_model()` no longer scores the test set unless `score_test=True`; two new functions, `oof_predictions()` (out-of-fold predictions) and `nested_cv_select()`. For the tree, the assistant chose nested cross-validation rather than choosing the depth and scoring on the same folds, which would make the score slightly optimistic; this is explained in the notebook. Notebook 02: Pierre's decisions, the four baselines (CV only), the depth curve, the comparison with both sigmas overall and by angle (figure `02_rmse_vs_noise_by_aoa.png`), an interpretation and an updated summary. Run on the group's Anaconda setup: polynomial degree 2 is the best baseline (CV R² 0.963 for CL, 0.176 for CD, 0.762 for CL/CD); depths chosen: 10 (CL), 4 to 6 (CD), 6 to 8 (CL/CD).
-- **What we kept, changed or rejected, and why:** kept. Finding reported by the assistant and checked in the notebook: every model stays 10 to 20% above the RMS noise at every angle, and the 5% largest squared errors make up 64% (CL) and 52% (CD) of the total, close to the duplicate gaps. RMSE and R² on CD therefore measure the noise as much as the model; the MAE and the median relative error must be read alongside them in module 3.
-
-### Prompt 8 - Correction 5: mutual information, collinearity and geometric descriptors
-
-- **Member:** Clement Adam
-- **Module:** 1 - Data preparation
-- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Clement present; the decisions are Clement's.
-- **Goal:** study the inputs (mutual information with the targets, collinearity of the CST coefficients) on the training split only, after the split of module 2 was regenerated.
-- **How the prompt was built:** the assistant computed the figures on the training split and found a trap: duplicate rows (same shape in several files, same inputs) bias the nearest-neighbour estimator of `mutual_info_regression`, which made the CST coefficients look 2 to 4 times more informative about CD (control with shuffled CD close to 0). It gave the VIF (1.4 to 2.9) and largest correlation (0.71), proposed three uses (A keep the 9 inputs, B remove low-MI inputs, C add geometric descriptors), and pointed out that section 7 of notebook 01 used the whole data, test set included. Clement answered:
-
-  ```
-  Décision :
-  - information mutuelle calculée sur une ligne par (forme, incidence) avec la moyenne, parce que cela évite le biais des k-plus proches voisins induit par les doublons stricts (qui surestime artificiellement l'importance des CST) tout en réduisant le bruit de mesure ;
-  - colinéarité : aucune variable retirée, parce que les VIF (entre 1,4 et 2,9) et les corrélations maximales (0,71) restent bien en deçà des seuils d'alerte, confirmant une colinéarité faible qui ne justifie pas de dégrader la parampréisation géométrique ;
-  - usage : option A, avec l'option C, parce que conserver les 9 entrées initiales évite de déformer la parampréisation CST au stade exploratoire tout en enrichissant utilement l'espace de représentation par des descripteurs physiques (épaisseur et cambrure maximales) testables ultérieurement ;
-  - section 7 sur le jeu d'entraînement seul : oui, parce que baser l'analyse de corrélation sur l'ensemble des données (y compris le test) constituerait une fuite d'information méthodologique.
-  ```
-
-- **What came back:** in `src/data_prep.py`: `geometric_features()` (maximum thickness, maximum camber and their chord positions, from the CST surfaces), added to the clean file by `clean()` but kept out of `FEATURES`; `one_row_per_case()`, `mutual_info_table()` and `vif()`. Notebook 01, section 7 rewritten on the training split (same split as `splits.csv`, checked in the notebook): correlations, mutual information on one row per case next to the biased raw estimate and the shuffled control, CST collinearity per shape, and VIF with the geometric descriptors. Summary updated (flaw 11).
-- **What we kept, changed or rejected, and why:** kept. Notebook 01 was run on the group's Anaconda setup. New finding reported to the group: the geometric descriptors are functions of the CST, so stacking them on the CST makes the VIF jump (185 for the maximum thickness); module 3 should test them as an alternative description of the shape or with tree models. The assistant also corrected its own explanation that swapped upper and lower surfaces (flaw 12).

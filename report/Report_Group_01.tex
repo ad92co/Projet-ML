@@ -1,0 +1,118 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{xcolor}
+\usepackage{lmodern,microtype,booktabs,graphicx,float,hyperref,enumitem}
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\hypersetup{colorlinks,urlcolor=blue!50!black,linkcolor=black}
+\title{\textbf{Predicting airfoil lift and drag from shape coefficients}\\[2pt]\large Week 2 report: data preparation and baseline}
+\author{Group 01 -- Adrien Corboliou, Clement Adam, Pierre Bireaud\\ ESILV A4, Machine Learning project}
+\date{2 December 2026}
+\begin{document}
+\maketitle
+
+\section{Project in brief}
+We predict the lift coefficient $C_L$, the drag coefficient $C_D$ and the glide ratio $C_L/C_D$ of an airfoil from its shape and its angle of attack. The shape is given by 8 CST (Class-Shape Transformation) coefficients, 4 for the lower surface and 4 for the upper surface. A fast model of this kind can replace a simulation inside an optimisation loop, which is why the topic fits our major (Modelling and numerical mechanics).
+
+\textbf{Data.} Agarwal et al., \emph{Data} 9(5), 64 (2024), \url{https://doi.org/10.3390/data9050064}, MIT licence: simulated $C_L$ and $C_D$ of about 2{,}900 airfoil files at $Re = 10^5$, angles from $-4^\circ$ to $8^\circ$.
+
+\textbf{Task.} Supervised regression, one model per target. Inputs: \texttt{cst\_1} to \texttt{cst\_8} and \texttt{aoa} (9 numerical features). Metrics: RMSE, MAE, $R^2$ and median relative error, all computed on folds that never share a shape with the training data.
+
+\section{Data preparation (module 1, Clement Adam)}
+\textbf{Raw data.} 33{,}705 rows, 2{,}946 file names, no missing value, no exact duplicate, no negative drag.
+
+\textbf{Faulty simulations.} One row had $C_L/C_D = 536$ (Eppler 378 at $5^\circ$), far above every other value. A drag coefficient cannot be lower than the laminar flat-plate value given by Blasius, $C_D \geq 2 \times 1.328/\sqrt{Re} = 0.0084$ at $Re=10^5$. 11 rows in 11 files are below this bound. We treat a polar as a whole: if one point of a file is physically impossible, the solver failed for that case, and its other angles are doubtful too (they have 11.8\% of sudden $C_D$ spikes against 1.5\% in the other files). The 11 files (104 rows) are removed; all 11 shapes remain in the data through another file. After cleaning: 33{,}601 rows, smallest $C_D = 0.0087$, largest $C_L/C_D = 62.1$.
+
+\textbf{Same shape, different names.} Many airfoils appear in several files under different names. If two files of one shape fall on both sides of the split, the test score is too optimistic. We rebuild each surface from its CST coefficients (same formula as the authors) and group two files when their surfaces differ by less than 0.1\% of the chord, with chaining (\texttt{connected\_components}). This threshold is the order of the gap between two files of the same airfoil (98.8\% of same-name pairs are below it); above 0.2\% the chaining starts merging different airfoils. Result: 1{,}523 distinct shapes (\texttt{geometry\_id}). A brute-force check finds 0 close pairs split across groups, against 410 with the first approach (rounding the coefficients).
+
+\textbf{Simulation noise.} Two simulations of the same shape and angle should agree, but they do not always. If both have independent errors of standard deviation $\sigma$, their difference $D$ has variance $2\sigma^2$, so $\sigma = \mathrm{std}(D)/\sqrt{2}$. We estimate std$(D)$ in two ways: the root mean square (sensitive to the few large gaps) and $1.4826\times\mathrm{median}|D|$ (robust; $1.4826 = 1/0.6745$ for a normal law). The best reachable $R^2$ is then $1-\sigma^2/\mathrm{Var}(y)$.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lcccc}\toprule
+ & $\sigma$ RMS & $R^2_{max}$ (RMS) & $\sigma$ robust & $R^2_{max}$ (robust)\\\midrule
+$C_L$ & 0.0714 & 0.969 & 0.0081 & 0.9996\\
+$C_D$ & 0.0122 & 0.322 & 0.0011 & 0.994\\\bottomrule
+\end{tabular}
+\caption{Noise estimated from duplicate simulations (after cleaning).}
+\end{table}
+The two estimates differ by a factor of about 10: most duplicates agree, but the 5\% largest gaps make up 64\% ($C_L$) and 46\% ($C_D$) of the squared gaps. The noise also grows with the angle of attack (Figure~\ref{fig:noise}), so the constant-noise assumption only holds approximately. The low ceiling on $C_D$ comes from a minority of strongly disagreeing simulations, which suggests that some faulty simulations are still undetected.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.49\textwidth]{01_targets_vs_aoa.png}\hfill
+\includegraphics[width=0.49\textwidth]{01_noise_vs_aoa.png}
+\caption{Left: median $C_L$ and $C_D$ against the angle. Right: noise $\sigma$ (RMS and robust) against the angle.}\label{fig:noise}
+\end{figure}
+
+\textbf{Targets.} $C_L$ grows almost linearly with the angle, as thin-airfoil theory predicts before stall. $C_D$ has a U shape with a minimum around $-2^\circ$ and a long right tail, so its errors are also read as relative errors. The median $C_L$ at $0^\circ$ is 0.26 and 91\% of the shapes have a positive lift at $0^\circ$: camber is common in the dataset.
+
+\textbf{Inputs, on the training split only.} Looking at the test rows to judge the inputs would be a leak, so this analysis uses the training split of section 3. The mutual information is computed on one row per (shape, angle), the mean of the duplicates: on the raw rows, identical duplicate points bias the nearest-neighbour estimator and make the CST coefficients look 2 to 4 times more informative about $C_D$ (a control with shuffled $C_D$ stays close to 0). The angle carries most of the information (0.67 for $C_L$, 0.18 for $C_D$); the CST coefficients matter together more than one by one (0 to 0.14 each). Their collinearity is weak (VIF 1.4 to 2.9, largest correlation 0.71), so all 9 inputs are kept. Four physical descriptors computed from the surfaces (maximum thickness and camber, and their chord positions) are added to the clean file for week 3; they are functions of the CST, so stacked on them their VIF exceeds 100.
+
+\section{Evaluation protocol (module 2, Pierre Bireaud)}
+\begin{itemize}
+\item \textbf{Test set:} 20\% of the shapes (\texttt{GroupShuffleSplit}, seed 42): 305 shapes, 6{,}869 rows. It is not used before the final evaluation of week 4; this report shows cross-validation scores only.
+\item \textbf{Validation:} the other 1{,}218 shapes are split into 5 folds with \texttt{GroupKFold} (243 or 244 shapes per fold). Each model is trained on 4 folds and scored on the fifth.
+\item \textbf{Groups:} always \texttt{geometry\_id}, never the file name. A split by name would put 421 shapes in both train and test.
+\item \textbf{Reproducibility:} the fold of every row is saved in \texttt{splits.csv}, and scikit-learn is pinned (1.7.2), because \texttt{GroupKFold} assigns groups differently across versions.
+\item \textbf{No leakage in preprocessing:} scaling and polynomial features are inside a \texttt{Pipeline}, fitted on the training folds only.
+\end{itemize}
+A 20\% test set keeps the test score stable (over 30 random draws, the mean $C_L$ of the test set varies by 0.008) without taking too many shapes from training; 5 folds keep the cost of hyperparameter search reasonable for week 3.
+
+\section{Baselines and first results}
+Four baselines, each fitted separately for $C_L$, $C_D$ and $C_L/C_D$:
+\begin{enumerate}
+\item \textbf{Mean predictor}: the floor any model must beat.
+\item \textbf{Linear regression} on the 9 standardised inputs.
+\item \textbf{Polynomial regression of degree 2} (55 terms): captures the curvature of the drag polar at low cost. The degree is fixed, not tuned.
+\item \textbf{Decision tree}: first non-linear reference. Its depth is chosen by nested cross-validation: for each fold, the depth is chosen on the 4 other folds only, so the reported score is not biased by the choice. Chosen depths are stable: 10 for $C_L$, 4 to 6 for $C_D$, 6 to 8 for $C_L/C_D$.
+\end{enumerate}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{llcccc}\toprule
+Target & Model & RMSE & MAE & $R^2$ & Median rel. error\\\midrule
+$C_L$ & mean & 0.405 & 0.337 & 0.00 & 49.1\%\\
+ & linear & 0.084 & 0.056 & 0.956 & 8.3\%\\
+ & polynomial (deg. 2) & \textbf{0.078} & \textbf{0.049} & \textbf{0.963} & \textbf{7.0\%}\\
+ & tree & 0.113 & 0.080 & 0.922 & 13.4\%\\\midrule
+$C_D$ & mean & 0.0148 & 0.0107 & 0.00 & 38.1\%\\
+ & linear & 0.0138 & 0.0099 & 0.135 & 34.0\%\\
+ & polynomial (deg. 2) & \textbf{0.0134} & \textbf{0.0095} & \textbf{0.176} & \textbf{31.3\%}\\
+ & tree & 0.0137 & 0.0097 & 0.138 & 31.5\%\\\midrule
+$C_L/C_D$ & mean & 15.45 & 13.07 & 0.00 & 51.8\%\\
+ & linear & 8.65 & 6.88 & 0.686 & 32.3\%\\
+ & polynomial (deg. 2) & \textbf{7.53} & \textbf{5.59} & \textbf{0.762} & \textbf{20.7\%}\\
+ & tree & 8.29 & 6.34 & 0.711 & 26.3\%\\\bottomrule
+\end{tabular}
+\caption{Baselines, mean over the 5 validation folds (standard deviations across folds are small: 0.002 to 0.026 on $R^2$).}\label{tab:base}
+\end{table}
+
+Computing $C_L/C_D$ as the ratio of the linear $C_L$ and $C_D$ predictions gives $R^2 = 0.69$, about the same as predicting the ratio directly with a linear model (0.686); no predicted $C_D$ was negative.
+
+\textbf{Comparison with the noise.} Even a perfect model would have an RMSE equal to the noise $\sigma$. Figure~\ref{fig:rmse} compares the error of each model with $\sigma$, angle by angle.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{02_rmse_vs_noise_by_aoa.png}
+\caption{Cross-validation RMSE of the baselines and noise $\sigma$ against the angle of attack.}\label{fig:rmse}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{$C_L$ is almost solved by simple models.} The polynomial model is only 9\% above the RMS noise, and its $R^2$ (0.963) is close to the ceiling (0.969).
+\item \textbf{The RMSE on $C_D$ measures the noise as much as the model.} All models stay 10 to 20\% above the RMS noise at every angle and follow its rise at high angles. The 5\% largest squared errors of the polynomial model make up 52\% of the total for $C_D$ (64\% for $C_L$), the same pattern as the gaps between duplicates.
+\item \textbf{There is still room on the bulk of the data.} The robust noise is 5 to 10 times lower than every model error, so better models can still gain a lot on most cases, especially for $C_D$. The MAE and the median relative error, less sensitive to the few aberrant simulations, must be read alongside the RMSE when comparing models.
+\item The tree is worse than the polynomial on $C_L$: it predicts by steps a quantity that grows smoothly with the angle.
+\end{itemize}
+
+\section{Limits and plan for week 3}
+\begin{itemize}
+\item Only one Reynolds number and angles from $-4^\circ$ to $8^\circ$: the models will not be valid outside this range.
+\item The Blasius rule only removes the impossible values; some faulty simulations are probably left (large gap between RMS and robust noise). A finer filter must be decided on the training data only.
+\item Week 3 (module 3, Adrien Corboliou): random forest, gradient boosting and a neural network, with hyperparameters chosen by nested cross-validation on the same folds; test of the geometric descriptors as an alternative description of the shape; comparison with the baselines of Table~\ref{tab:base} using RMSE, MAE and median relative error.
+\end{itemize}
+
+\section{Team work and use of AI}
+\sloppy\textbf{Modules.} Module 1, data preparation: Clement Adam. Module 2, split and baselines: Pierre Bireaud. Module 3, advanced models (week 3): Adrien Corboliou. Details in \texttt{ai\_governance/CONTRIBUTIONS.md}.
+
+\textbf{AI use.} We used Claude (Anthropic) to draft code, notebook text and this report. Each module owner made the methodological decisions (grouping threshold, cleaning rule, noise estimates, split, baselines, input analysis) and wrote their justification; the prompts are in \texttt{PROMPT\_LOG.md}. Every figure in this report comes from the notebooks run on our own setup. We reviewed the AI outputs and recorded the mistakes we caught in \texttt{AI\_AUDIT.md}: among them a split by file name that would have leaked 421 shapes, a comparison of an RMSE with a median, a claim about ``extreme values above 500'' that was a single faulty simulation, and a mutual-information estimate biased by duplicate rows.
+
+\textbf{Reproducibility.} Python 3.13.9 and pinned versions in \texttt{requirements.txt}; run \texttt{notebooks/01} then \texttt{02} (all paths are relative).
+\end{document}
