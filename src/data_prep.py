@@ -17,6 +17,9 @@ PROCESSED_CSV = PROJECT_ROOT / "data" / "processed" / "airfoil_clean.csv"
 CST_COLS = [f"cst_{i}" for i in range(1, 9)]
 FEATURES = CST_COLS + ["aoa"]
 TARGETS = ["cl", "cd", "cl_cd"]
+# Physical descriptors computed from the CST surfaces (correction 5).
+# They are not in FEATURES: module 3 decides whether to use them.
+GEOM_FEATURES = ["max_thickness", "x_max_thickness", "max_camber", "x_max_camber"]
 
 # Two airfoils are treated as the same shape when their surfaces differ by
 # less than this distance anywhere along the chord (0.001 = 0.1% of the chord).
@@ -59,6 +62,31 @@ def cst_surfaces(cst, n_points=N_CHORD_POINTS):
     lower = class_fn * (cst[:, :4] @ bernstein)
     upper = class_fn * (cst[:, 4:] @ bernstein)
     return np.hstack([lower, upper])
+
+
+def geometric_features(df, n_points=N_CHORD_POINTS):
+    """Maximum thickness, maximum camber and their chord positions.
+
+    Computed from the surfaces rebuilt by cst_surfaces(): thickness is
+    upper - lower, camber line is (upper + lower) / 2. max_camber keeps its
+    sign (the value of largest magnitude), so a negatively cambered airfoil
+    gets a negative value. All values are in fractions of the chord.
+    Uses only the shape of each row, never the targets.
+    """
+    surf = cst_surfaces(df[CST_COLS].to_numpy(), n_points)
+    lower, upper = surf[:, :n_points], surf[:, n_points:]
+    x = np.linspace(0.0, 1.0, n_points)
+    thickness = upper - lower
+    camber = (upper + lower) / 2
+    i_t = thickness.argmax(axis=1)
+    i_c = np.abs(camber).argmax(axis=1)
+    rows = np.arange(len(df))
+    return pd.DataFrame({
+        "max_thickness": thickness[rows, i_t],
+        "x_max_thickness": x[i_t],
+        "max_camber": camber[rows, i_c],
+        "x_max_camber": x[i_c],
+    }, index=df.index)
 
 
 def add_geometry_id(df, tol=SURFACE_TOL):
@@ -144,6 +172,7 @@ def clean(df):
 
     out = add_geometry_id(out)
     out["cl_cd"] = out["cl"] / out["cd"]
+    out[GEOM_FEATURES] = geometric_features(out)
     log["rows_out"] = len(out)
     log["airfoil_names"] = out["airfoil"].nunique()
     log["geometries"] = out["geometry_id"].nunique()
@@ -226,3 +255,35 @@ def noise_by_aoa(df):
                 _sigma_from_pairs(group[f"abs_diff_{target}"])
         rows.append(row)
     return pd.DataFrame(rows).set_index("aoa")
+
+
+
+def one_row_per_case(df):
+    """One row per (geometry_id, aoa): the mean of the duplicate simulations.
+
+    Rows of the same shape from different files have (almost) the same inputs.
+    Estimators based on nearest neighbours, such as mutual_info_regression,
+    see these identical points as a strong dependence, so they must be merged
+    first. Averaging also reduces the simulation noise. cl_cd is recomputed
+    from the mean cl and mean cd.
+    """
+    cols = FEATURES + [c for c in GEOM_FEATURES if c in df.columns] + ["cl", "cd"]
+    cols = [c for c in cols if c != "aoa"]
+    out = df.groupby(["geometry_id", "aoa"], as_index=False)[cols].mean()
+    out["cl_cd"] = out["cl"] / out["cd"]
+    return out
+
+
+def mutual_info_table(df, features, targets=TARGETS, random_state=42):
+    """Mutual information (in nats) between each feature and each target."""
+    from sklearn.feature_selection import mutual_info_regression
+    table = {t: mutual_info_regression(df[features], df[t], random_state=random_state)
+             for t in targets}
+    return pd.DataFrame(table, index=features)
+
+
+def vif(df, cols):
+    """Variance inflation factor of each column: 1 / (1 - R2 of that column
+    regressed on the others). Above 5 (or 10) is the usual warning level."""
+    corr = np.corrcoef(df[cols].to_numpy(), rowvar=False)
+    return pd.Series(np.diag(np.linalg.inv(corr)), index=cols, name="vif")

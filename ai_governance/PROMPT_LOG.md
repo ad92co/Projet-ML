@@ -238,3 +238,22 @@ The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per
 
 - **What came back:** in `src/evaluation.py`, `evaluate_model()` no longer scores the test set unless `score_test=True`; two new functions, `oof_predictions()` (out-of-fold predictions) and `nested_cv_select()`. For the tree, the assistant chose nested cross-validation rather than choosing the depth and scoring on the same folds, which would make the score slightly optimistic; this is explained in the notebook. Notebook 02: Pierre's decisions, the four baselines (CV only), the depth curve, the comparison with both sigmas overall and by angle (figure `02_rmse_vs_noise_by_aoa.png`), an interpretation and an updated summary. Run on the group's Anaconda setup: polynomial degree 2 is the best baseline (CV R² 0.963 for CL, 0.176 for CD, 0.762 for CL/CD); depths chosen: 10 (CL), 4 to 6 (CD), 6 to 8 (CL/CD).
 - **What we kept, changed or rejected, and why:** kept. Finding reported by the assistant and checked in the notebook: every model stays 10 to 20% above the RMS noise at every angle, and the 5% largest squared errors make up 64% (CL) and 52% (CD) of the total, close to the duplicate gaps. RMSE and R² on CD therefore measure the noise as much as the model; the MAE and the median relative error must be read alongside them in module 3.
+
+### Prompt 8 - Correction 5: mutual information, collinearity and geometric descriptors
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Clement present; the decisions are Clement's.
+- **Goal:** study the inputs (mutual information with the targets, collinearity of the CST coefficients) on the training split only, after the split of module 2 was regenerated.
+- **How the prompt was built:** the assistant computed the figures on the training split and found a trap: duplicate rows (same shape in several files, same inputs) bias the nearest-neighbour estimator of `mutual_info_regression`, which made the CST coefficients look 2 to 4 times more informative about CD (control with shuffled CD close to 0). It gave the VIF (1.4 to 2.9) and largest correlation (0.71), proposed three uses (A keep the 9 inputs, B remove low-MI inputs, C add geometric descriptors), and pointed out that section 7 of notebook 01 used the whole data, test set included. Clement answered:
+
+  ```
+  Décision :
+  - information mutuelle calculée sur une ligne par (forme, incidence) avec la moyenne, parce que cela évite le biais des k-plus proches voisins induit par les doublons stricts (qui surestime artificiellement l'importance des CST) tout en réduisant le bruit de mesure ;
+  - colinéarité : aucune variable retirée, parce que les VIF (entre 1,4 et 2,9) et les corrélations maximales (0,71) restent bien en deçà des seuils d'alerte, confirmant une colinéarité faible qui ne justifie pas de dégrader la parampréisation géométrique ;
+  - usage : option A, avec l'option C, parce que conserver les 9 entrées initiales évite de déformer la parampréisation CST au stade exploratoire tout en enrichissant utilement l'espace de représentation par des descripteurs physiques (épaisseur et cambrure maximales) testables ultérieurement ;
+  - section 7 sur le jeu d'entraînement seul : oui, parce que baser l'analyse de corrélation sur l'ensemble des données (y compris le test) constituerait une fuite d'information méthodologique.
+  ```
+
+- **What came back:** in `src/data_prep.py`: `geometric_features()` (maximum thickness, maximum camber and their chord positions, from the CST surfaces), added to the clean file by `clean()` but kept out of `FEATURES`; `one_row_per_case()`, `mutual_info_table()` and `vif()`. Notebook 01, section 7 rewritten on the training split (same split as `splits.csv`, checked in the notebook): correlations, mutual information on one row per case next to the biased raw estimate and the shuffled control, CST collinearity per shape, and VIF with the geometric descriptors. Summary updated (flaw 11).
+- **What we kept, changed or rejected, and why:** kept. Notebook 01 was run on the group's Anaconda setup. New finding reported to the group: the geometric descriptors are functions of the CST, so stacking them on the CST makes the VIF jump (185 for the maximum thickness); module 3 should test them as an alternative description of the shape or with tree models. The assistant also corrected its own explanation that swapped upper and lower surfaces (flaw 12).

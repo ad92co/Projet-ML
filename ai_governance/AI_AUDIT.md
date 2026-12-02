@@ -91,3 +91,20 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** when the same table was recomputed in notebook 01 with the final code, the largest groups held 4, 7 and 18 distinct shapes. The first table had counted file names, and several names describe the same shape.
 - **Found by:** the assistant, when writing notebook 01. **Verified by:**
 - **Fix:** notebook 01 counts distinct shapes. Clement's justification for the 0.1% threshold does not depend on the exact figure (the groups still grow quickly above 0.2%), so the decision is unchanged.
+
+## Flaw 11 - Outdated summary of notebook 01
+
+- **Stage:** summary of `01_data_preparation.ipynb`
+- **AI output:** after corrections 1 to 4, the summary still said "33,705 rows", "2,946 names" and "CL/CD has extreme values".
+- **How it was found:** by the AI assistant, while preparing correction 5: the cleaned data has 33,601 rows and 2,935 names, and the largest CL/CD is 62.1.
+- **Found by:** the AI assistant (02/12/2026). Verified by: ______
+- **Fix:** done on 02/12/2026 (correction 5): the summary now gives the raw and cleaned counts and says that no extreme CL/CD is left.
+
+## Flaw 12 - Upper and lower surfaces swapped in an explanation
+
+- **Stage:** preparation of correction 5 (explanation given to Clement, not in the code)
+- **AI output:** the assistant wrote that the CST coefficients carrying the most information about CD were those of the lower surface (intrados), cst_5 to cst_8.
+- **How it was found:** by the AI assistant, when writing the notebook: in `cst_surfaces()`, as in the authors' MATLAB code, coefficients 1-4 describe the lower surface and 5-8 the upper surface.
+- **Found by:** the AI assistant (02/12/2026). Verified by: ______
+- **Fix:** the notebook says "upper-surface coefficients (`cst_5` to `cst_8`)". The code was always right.
+- **Lesson:** a physical interpretation must be checked against the code that defines the variables.
