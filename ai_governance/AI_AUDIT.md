@@ -55,7 +55,7 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** an RMSE and a median of absolute differences are not the same statistic. If each simulation has a noise of standard deviation sigma, the difference between two duplicates has a root mean square of sigma x sqrt(2). Recomputed: sigma = 0.070 for CL and 0.012 for CD. The best reachable R² is then about 0.97 for CL and 0.35 for CD, against 0.957 and 0.135 for the linear regression.
 - **Found by:** Clement Adam (review of module 1, 30/11/2026). Numbers reproduced with the AI assistant.
 - **Nuance:** the noise is concentrated in a few pairs (the top 5% of pairs give 64% of the squared differences for CL and 47% for CD), so the 0.35 ceiling assumes the whole dataset is as noisy as the duplicates.
-- **Fix:** module 1 part done (correction 3, 02/12/2026): `noise_level()` and `noise_by_aoa()` in `src/data_prep.py`, measured after the faulty simulations are removed, with two estimates. RMS: sigma = 0.0714 (CL), 0.0122 (CD), maximum R² = 0.969 and 0.322. Robust (1.4826 x median): sigma = 0.0081 and 0.0011, maximum R² = 0.9996 and 0.994. Module 2 part done the same day (prompt 7, Pierre Bireaud): notebook 02 now compares the CV RMSE of each baseline with both sigmas, overall and angle by angle. The models stay 10 to 20% above the RMS noise at every angle; the RMSE is dominated by the same few simulations as the duplicate gaps, so robust metrics must be read alongside it.
+- **Fix:** module 1 part done (correction 3, 02/12/2026): `noise_level()` and `noise_by_aoa()` in `src/data_prep.py`, measured after the faulty simulations are removed, with two estimates. RMS: sigma = 0.0714 (CL), 0.0122 (CD), maximum R² = 0.969 and 0.322. Robust (1.4826 x median): sigma = 0.0081 and 0.0011, maximum R² = 0.9996 and 0.994. Module 2 part done the same day (prompt 7, Pierre Bireaud): notebook 02 now compares the CV RMSE of each baseline with both sigmas, overall and angle by angle. Overall the linear and polynomial models are 10 to 20% above the RMS noise (angle by angle the gap goes from about 2% to about 80%, see flaw 15); the RMSE is dominated by the same few simulations as the duplicate gaps, so robust metrics must be read alongside it.
 
 ## Flaw 7 - Rounding to 6 decimals lets near-identical shapes cross the train/test split
 
@@ -124,3 +124,39 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** Pierre Bireaud checked, for each hyperparameter, on which data it was chosen and on which data the model using it was scored, in every cell where it is used.
 - **Found by:** Pierre Bireaud (02/12/2026).
 - **Fix:** each fold k is now predicted with the depth chosen without fold k (`tree_cv[target]["max_depth"]` of that fold). Effect: none for CL (depth 10 in every fold); for CD (depths 4, 4, 4, 6, 6) at most 0.0003 on the RMSE of an angle. A method error that does not change the conclusions.
+
+## Flaw 15 - Wrong figures in the report and the notebooks
+
+- **Stage:** week 2 report and notebooks 01-02, text written by the AI assistant
+- **AI output and check:**
+  - "the robust noise is 5 to 10 times lower than every model error": RMSE / robust sigma is 9.3 to 14 for the non-trivial models.
+  - "the CST coefficients look 2 to 4 times more informative about CD" on raw rows: the ratios of notebook 01 were 2.8 to 4.8.
+  - "stacked on the CST, the VIF of the geometric descriptors exceeds 100": only the maximum thickness does (185); the others are 59.9, 5.4 and 1.6.
+  - "10 to 20% above the RMS noise at every angle" (notebook 02, report, flaw 6 of this file): true overall, but angle by angle the gap goes from about 2% to about 80%.
+  - "about half of the squared gaps" (notebook 01): 46% for CD but 64% for CL.
+  - standard deviations "0.002 to 0.026" on R²: the mean predictor, in the same table, has 0.0005.
+  - a reference to "section 3" for the faulty simulations, which are in section 2.
+- **How it was found:** Adrien Corboliou matched every figure of the report with the notebook output that produces it and recomputed the ratios (review method suggested by the assistant, without pointing to the sentences).
+- **Found by:** Adrien Corboliou (02/12/2026).
+- **Fix:** every sentence corrected in the report and the notebooks; the ratios are now printed by the notebooks.
+
+## Flaw 16 - Claims without evidence in the notebooks
+
+- **Stage:** report and notebooks 01-02, text written by the AI assistant
+- **AI output and check:**
+  - The shuffled-CD control was presented as evidence of the duplicate bias, but it is run on the averaged cases, and averaging also reduces the noise, so two effects were mixed.
+  - "The CST coefficients matter together more than one by one": the mutual information tests one input at a time; no cell showed it.
+  - "The angle carries most of the information": for CD it is first (0.18) but only slightly ahead of cst_6 (0.14).
+  - "Above 0.2% the chaining merges different airfoils": the table only shows that the groups grow.
+  - CL/CD = 536, the spread over 30 random draws (0.008) and the shares of the 5% largest errors (64% / 52%) were in the text but computed by no cell, so "every figure comes from the notebooks" was false.
+- **How it was found:** Adrien Corboliou looked, for every claim of the report, for the cell that proves it.
+- **Found by:** Adrien Corboliou (02/12/2026).
+- **Fix:** notebook 01 now separates the two effects (mutual information on raw rows, on one row per case without mean, and with mean: removing duplicates alone divides it by 2.3 to 4.1), explains what the control checks, prints CL/CD = 535.7, and carries an audit note on the 0.2% statement next to Clement's decision. Notebook 02 computes the 30 draws and the error shares. The unproven sentences are removed or reworded in the report.
+
+## Flaw 17 - The report said the test set was untouched, and missed two caveats
+
+- **Stage:** week 2 report, text written by the AI assistant
+- **AI output and check:** the report said the test set is not used before the final evaluation, but the noise table, the noise figure, the target figure and the "Targets" paragraph use all 33,601 cleaned rows, test shapes included. It also did not say that the test set is cleaned with the Blasius rule (so test scores only apply to simulations that pass it, as notebook 01 requires), nor that the median relative error excludes |CL| <= 0.05 and |CL/CD| <= 1.
+- **How it was found:** Adrien Corboliou compared the data used by each statement with the rules written in the notebooks and in `src/evaluation.py`.
+- **Found by:** Adrien Corboliou (02/12/2026).
+- **Fix:** the descriptive statistics on the whole cleaned data are declared as such in the report and in notebook 01 (they are not used to choose or tune a model; the comparison with the models uses the training rows, flaw 13); the two caveats are added to the report.

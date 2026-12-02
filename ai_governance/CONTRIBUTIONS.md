@@ -30,3 +30,4 @@ The brief asks for one module per student. We are three, so the pipeline is spli
 | 02/12/2026 | Clement Adam | Correction 5: chose to compute the mutual information on one averaged row per (shape, angle), to keep all inputs, to add geometric descriptors, and to study the inputs on the training split only; reviewed and ran notebook 01 (prompt 8) |
 | 02/12/2026 | Adrien Corboliou | Checked the week 2 deliverables against the brief, reviewed the report drafted with the AI assistant, built the submission zip (prompt 9) |
 | 02/12/2026 | Pierre Bireaud | Audit of notebook 02: traced the rows used by every cell and found flaws 13 and 14 (test set in the noise ceiling, nesting lost for the tree depth); corrected notebook 02 run on the group's setup |
+| 02/12/2026 | Adrien Corboliou | Audit of the report and notebooks 01-02: checked every figure and claim against the notebook outputs and found flaws 15 to 17; corrected notebooks run on the group's setup |
