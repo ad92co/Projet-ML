@@ -68,11 +68,13 @@ def regression_metrics(y_true, y_pred, target):
     }
 
 
-def evaluate_model(model, df, splits, features, target):
-    """Cross-validate on the training folds, then refit on all training data
-    and score once on the test set.
+def evaluate_model(model, df, splits, features, target, score_test=False):
+    """Cross-validate on the training folds.
 
     Returns (cv_scores, test_scores): cv_scores has one row per fold.
+    test_scores is None unless score_test=True. The test set is scored only
+    once, at the end of the project, for the final models: intermediate
+    tables never show it, so no choice is made on it.
     """
     train = splits["split"] == "train"
     rows = []
@@ -84,7 +86,61 @@ def evaluate_model(model, df, splits, features, target):
         rows.append({"fold": k, **scores})
     cv_scores = pd.DataFrame(rows)
 
+    if not score_test:
+        return cv_scores, None
     test = splits["split"] == "test"
     m = clone(model).fit(df.loc[train, features], df.loc[train, target])
     test_scores = regression_metrics(df.loc[test, target], m.predict(df.loc[test, features]), target)
     return cv_scores, test_scores
+
+
+def oof_predictions(model, df, splits, features, target):
+    """Out-of-fold predictions on the training rows (NaN on the test rows).
+
+    Each training row is predicted by the model fitted without its fold.
+    Used to look at the errors in detail, for example by angle of attack.
+    """
+    train = splits["split"] == "train"
+    pred = pd.Series(np.nan, index=df.index)
+    for k in range(N_FOLDS):
+        tr = train & (splits["fold"] != k)
+        va = train & (splits["fold"] == k)
+        m = clone(model).fit(df.loc[tr, features], df.loc[tr, target])
+        pred[va] = m.predict(df.loc[va, features])
+    return pred
+
+
+def nested_cv_select(model, param_name, values, df, splits, features, target):
+    """Choose one hyperparameter without biasing the CV score (nested CV).
+
+    For each outer fold k, the value is chosen on the 4 other training folds
+    only (inner CV, by mean RMSE), then the model with this value is fitted on
+    those 4 folds and scored on fold k. Fold k is never used to choose.
+    Returns (cv_scores, inner_curves): cv_scores has one row per outer fold
+    with the chosen value; inner_curves gives the inner mean RMSE of every
+    value for every outer fold.
+    """
+    train = splits["split"] == "train"
+    rows, curves = [], []
+    for k in range(N_FOLDS):
+        inner_folds = [j for j in range(N_FOLDS) if j != k]
+        inner_rmse = {}
+        for v in values:
+            errs = []
+            for j in inner_folds:
+                tr = train & ~splits["fold"].isin([k, j])
+                va = train & (splits["fold"] == j)
+                m = clone(model).set_params(**{param_name: v})
+                m.fit(df.loc[tr, features], df.loc[tr, target])
+                errs.append(regression_metrics(df.loc[va, target],
+                                               m.predict(df.loc[va, features]), target)["rmse"])
+            inner_rmse[v] = float(np.mean(errs))
+            curves.append({"outer_fold": k, param_name: v, "inner_rmse": inner_rmse[v]})
+        best = min(inner_rmse, key=inner_rmse.get)
+        tr = train & (splits["fold"] != k)
+        va = train & (splits["fold"] == k)
+        m = clone(model).set_params(**{param_name: best})
+        m.fit(df.loc[tr, features], df.loc[tr, target])
+        scores = regression_metrics(df.loc[va, target], m.predict(df.loc[va, features]), target)
+        rows.append({"fold": k, param_name: best, **scores})
+    return pd.DataFrame(rows), pd.DataFrame(curves)

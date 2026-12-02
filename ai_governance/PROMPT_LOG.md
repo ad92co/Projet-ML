@@ -218,3 +218,23 @@ The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per
 
 - **What came back:** no change was needed in `src/evaluation.py` (it already used these settings). The decision and its figures were added to section 1 of notebook 02, with a check that `splits.csv` has one row per row of the cleaned data. Notebook 02 was run on the group's Anaconda setup (scikit-learn 1.7.2): 305 test shapes (6,869 rows), 5 folds of 243 or 244 shapes, no shape in two places, 421 shapes would leak with a split by name. Baselines on the cleaned data (CV R²): linear regression 0.956 (CL), 0.135 (CD), 0.686 (CL/CD).
 - **What we kept, changed or rejected, and why:** kept as Pierre decided. The noise comparison of section 4 (flaw 6) is still to be fixed in the next step.
+
+### Prompt 7 - Module 2: noise comparison, test set policy and new baselines
+
+- **Member:** Pierre Bireaud
+- **Module:** 2 - Evaluation protocol and baselines
+- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Pierre present; the decisions are Pierre's.
+- **Goal:** fix the noise comparison of notebook 02 (end of flaw 6), decide how the test set is shown, and add baselines.
+- **How the prompt was built:** the assistant gave a table of the linear model's CV RMSE and R² next to the RMS and robust noise and the two R² ceilings, explained why sigma is the floor of the RMSE, pointed out that notebook 02 showed test scores while saying the test set is only used at the end, and proposed a degree 2 or 3 polynomial and a decision tree. Pierre answered:
+
+  ```
+  Décision :
+  - bruit : je compare le RMSE à σ RMS et robuste, avec
+    le détail par incidence, parce que le RMS fixe le plafond strict du jeu de test global tandis que le robuste isole le potentiel du modèle hors simulations aberrantes, et le détail par incidence permet de vérifier si l'erreur du modèle suit la hausse physique du bruit aux forts angles d'attaque (décrochage) ;
+  - test : option A, parce que masquer les scores de test dans les tableaux intermédiaires garantit une séparation stricte entre validation et évaluation finale, rendant la démarche méthodologiquement irréprochable lors de la soutenance ;
+  - baselines ajoutées : les deux (régression polynomiale de degré 2 et arbre de décision),
+    réglages fixés pour le degré polynomial (degré 2, cohérent avec la physique parabolique de la traînée) et choisis en validation croisée pour la profondeur de l'arbre, parce que la régression polynomiale capte la courbure de CD à moindre coût et que l'arbre offre un premier repère non linéaire direct avant le passage aux modèles avancés d'Adrien.
+  ```
+
+- **What came back:** in `src/evaluation.py`, `evaluate_model()` no longer scores the test set unless `score_test=True`; two new functions, `oof_predictions()` (out-of-fold predictions) and `nested_cv_select()`. For the tree, the assistant chose nested cross-validation rather than choosing the depth and scoring on the same folds, which would make the score slightly optimistic; this is explained in the notebook. Notebook 02: Pierre's decisions, the four baselines (CV only), the depth curve, the comparison with both sigmas overall and by angle (figure `02_rmse_vs_noise_by_aoa.png`), an interpretation and an updated summary. Run on the group's Anaconda setup: polynomial degree 2 is the best baseline (CV R² 0.963 for CL, 0.176 for CD, 0.762 for CL/CD); depths chosen: 10 (CL), 4 to 6 (CD), 6 to 8 (CL/CD).
+- **What we kept, changed or rejected, and why:** kept. Finding reported by the assistant and checked in the notebook: every model stays 10 to 20% above the RMS noise at every angle, and the 5% largest squared errors make up 64% (CL) and 52% (CD) of the total, close to the duplicate gaps. RMSE and R² on CD therefore measure the noise as much as the model; the MAE and the median relative error must be read alongside them in module 3.
