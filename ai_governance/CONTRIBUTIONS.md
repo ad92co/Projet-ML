@@ -23,3 +23,5 @@ The brief asks for one module per student. We are three, so the pipeline is spli
 | 30/11/2026 | Clement Adam | Review of module 1 (code and text): found flaws 6 to 9 in AI_AUDIT.md |
 | 01/12/2026 | Clement Adam | Correction 1: chose and justified grouping shapes by surface gap (< 0.1% of the chord); reviewed and ran the code written by the AI assistant (prompt 2, fixes flaw 7) |
 | 02/12/2026 | Clement Adam | Correction 2: chose the Blasius lower bound on CD and the removal of whole faulty files, with a physical justification; reviewed and ran the code written by the AI assistant (prompt 3, fixes the data part of flaw 9) |
+| 02/12/2026 | Clement Adam | Correction 3: chose to measure the noise after removing faulty simulations and to report an RMS and a robust estimate, with the justification and the assumptions; reviewed and ran the code written by the AI assistant (prompt 4, fixes the module 1 part of flaw 6) |
+| 02/12/2026 | Clement Adam | Correction 4: reviewed the two replacement sentences and their figures for notebook 01 and ran the notebook (prompt 5, fixes flaws 8 and 9) |

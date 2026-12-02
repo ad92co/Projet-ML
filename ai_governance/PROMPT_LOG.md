@@ -146,3 +146,58 @@ The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per
 - **Constraints given to the model:** detection on each file alone, never on the split; applied to the whole dataset before the split; report what is removed; update the cleaning log; keep the column names.
 - **What came back:** before coding, the assistant checked the last sentence of the justification on the 11 flagged files: their other angles have 11.8% of CD spikes against 1.5% in the other files, and the 11 shapes all remain in the dataset through another file. It proposed a shorter justification with these figures, which Clement validated (it is the text of notebook 01). Code: constants `REYNOLDS` and `CD_MIN_BLASIUS`, a function `find_faulty_rows()`, the removal of whole files in `clean()` before the shapes are grouped, and a "Faulty simulations" part in notebook 01 with the evidence, the Eppler 378 curve and a paragraph on the effect on the test set. Result: 33,601 rows, 11 files and 104 rows removed, groups unchanged (1,523).
 - **What we kept, changed or rejected, and why:** Clement and Adrien reviewed the code and ran notebook 01 on the group's Anaconda setup (the cleaned file is identical to the assistant's run). Kept as is.
+
+### Prompt 4 - Correction 3: noise level of the simulations
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Clement present; the decisions are Clement's.
+- **Goal:** estimate the noise of the simulations from duplicate pairs (same shape, same angle) and the best reachable R², to fix the wrong comparison of flaw 6.
+- **Clement's decisions (summary; his full framed prompt, sent verbatim, is below):** measure the noise after removing the faulty simulations, to isolate the intrinsic noise of the CFD chain; report two estimates: the RMS one, which sets the exact ceiling of the global metrics, and the robust one (1.4826 x median), which shows the nominal precision of the simulator without outliers and shows that a finer post-filtering is needed. He also gave the explanation of sqrt(2) (Var(D) = 2 sigma^2) and of 1.4826 (1/0.6745), and the assumptions (independence, homoscedasticity, partly violated, hence the table per angle of attack). He asked not to touch notebook 02.
+
+  ```
+  Contexte : module 1, fichier src/data_prep.py. La fonction
+  duplicate_disagreement(df) renvoie, pour chaque paire de doublons (même
+  geometry_id, même aoa, fichiers différents), les écarts absolus
+  abs_diff_cl et abs_diff_cd. 15 679 paires après nettoyage. Le notebook 02
+  compare à tort le RMSE du modèle à la médiane de ces écarts (flaw 6).
+
+  Décision : je mesure le bruit après le retrait des simulations
+  défaillantes, parce que [justification : cela permet d'isoler le bruit intrinsèque de la chaîne de calcul CFD par rapport aux plantages grossiers ou aux divergences non physiques qui polluent la variance globale]. J'utilise [les deux], parce que [justification : le RMS fixe le plafond exact des métriques globales sur le jeu de test actuel, tandis que l'estimation robuste montre la précision nominale du simulateur hors cas aberrants, mettant en lumière la nécessité d'un post-filtrage plus fin pour la suite].
+  Estimation RMS : sigma = racine(moyenne des écarts²) / racine(2).
+  Estimation robuste : sigma = 1,4826 x médiane des écarts / racine(2).
+  R² maximal = 1 - sigma² / variance de la cible.
+
+  Contraintes :
+  - pourquoi diviser par racine(2) et d'où vient 1,4826 :
+    * Division par racine(2) : Si deux simulations indépendantes $X_1$ et $X_2$ suivent une même loi de variance $\sigma^2$, leur écart $D = X_1 - X_2$ a une variance $\text{Var}(D) = \text{Var}(X_1) + \text{Var}(X_2) = 2\sigma^2$. L'écart-type de la différence est donc $\sqrt{2}\sigma$, d'où $\sigma = \sigma_D / \sqrt{2}$.
+    * Origine de 1,4826 : Pour une loi normale, la Mad (Median Absolute Deviation) est liée à l'écart-type par $\text{MAD} \approx 0,67449 \times \sigma$ (car $0,67449$ correspond au quantile à 75 % de la loi normale centrée réduite). Par conséquent, pour estimer $\sigma$ à partir de la médiane des écarts absolus, on multiplie par l'inverse, soit $1 / 0,67449 \approx 1,4826$.
+  - hypothèses de chaque estimation et respect par nos données :
+    * Hypothèses : Indépendance des erreurs entre paires de simulations et stationnarité/homoscédasticité du niveau de bruit sur tout le domaine.
+    * Validation : Nos données violent partiellement l'hypothèse d'homoscédasticité, car le bruit sur $CD$ (et dans une moindre mesure $CL$) dépend fortement de l'angle d'attaque (aoa) et des zones de décrochement (séparation de couche limite). C'est pourquoi un calcul par incidence est indispensable.
+  - part des écarts due aux 5 % de paires les plus éloignées et bruit par incidence :
+    * À intégrer via un groupby sur `aoa` dans le notebook 01 pour observer la variation de $\sigma(aoa)$ et le calcul du ratio d'inertie des 5 % de queue de distribution.
+  - ne touche pas au notebook 02 (module de Pierre) : donne seulement la fonction qu'il pourra appeler.
+
+  Attendu :
+  1. une fonction noise_level(df) dans src/data_prep.py qui renvoie sigma
+     et le R² maximal pour cl et cd ;
+  2. une section du notebook 01 qui affiche ces valeurs et le bruit par
+     incidence ;
+  3. une phrase prudente, utilisable dans le rapport, sur ce que ce
+     plafond signifie pour les modèles.
+  ```
+
+- **Constraints given to the model:** noise measured on the cleaned data, pairs built from geometry_id and aoa; two estimates; per-angle table; notebook 02 untouched.
+- **What came back:** `noise_level()` and `noise_by_aoa()` in `src/data_prep.py`, a "noise" section in notebook 01 (method, decision, table, plot against aoa, assumptions, sentence for the report). Results: CL sigma 0.0714 (RMS) and 0.0081 (robust); CD sigma 0.0122 and 0.0011; maximum R² 0.969 / 0.9996 (CL) and 0.322 / 0.994 (CD). The top 5% of pairs give 64% (CL) and 46% (CD) of the squared gaps.
+- **What we kept, changed or rejected, and why:** Clement and Adrien reviewed the code and ran notebook 01 on the group's Anaconda setup (same figures as the assistant's run). Kept as is. Open point: the large gap between the two estimates suggests that more faulty simulations remain undetected.
+
+### Prompt 5 - Correction 4: two unsupported sentences in notebook 01
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Clement present.
+- **Goal:** replace the two sentences found by Clement in his review (flaws 8 and 9) by statements backed by figures.
+- **How the prompt was built:** the assistant first computed the figures on the cleaned data, then proposed the two new texts. Clement had no objection to the wording, so the texts are the assistant's proposal, accepted as is.
+- **What came back:** (1) section 5: the "above 500" sentence is replaced by a cell with the quantiles of CL/CD after cleaning (maximum 62.1) and a sentence saying the old extreme value came from one faulty simulation. (2) section 6: a cell computes CL at 0 deg per shape (median 0.264; 90.8% of shapes above 0; 86.6% above 0.05), and the text now says only that camber is common in this dataset.
+- **What we kept, changed or rejected, and why:** the assistant dropped, on its own, the claim that the CD minimum is close to the zero-lift angle, because nothing in the notebook supported it. It also checked a first wording against the CL noise: the 0.05 threshold is below sigma = 0.07, so the median and the 91% are put forward. A median of 0.264 was first written as "0.27" in the text; it was caught when reading the outputs and corrected.

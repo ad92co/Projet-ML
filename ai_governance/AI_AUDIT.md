@@ -55,7 +55,7 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** an RMSE and a median of absolute differences are not the same statistic. If each simulation has a noise of standard deviation sigma, the difference between two duplicates has a root mean square of sigma x sqrt(2). Recomputed: sigma = 0.070 for CL and 0.012 for CD. The best reachable R² is then about 0.97 for CL and 0.35 for CD, against 0.957 and 0.135 for the linear regression.
 - **Found by:** Clement Adam (review of module 1, 30/11/2026). Numbers reproduced with the AI assistant.
 - **Nuance:** the noise is concentrated in a few pairs (the top 5% of pairs give 64% of the squared differences for CL and 47% for CD), so the 0.35 ceiling assumes the whole dataset is as noisy as the duplicates.
-- **Fix:** planned. Add a noise estimate (sigma and maximum R²) to `src/data_prep.py` and correct the comparison in notebook 02.
+- **Fix:** module 1 part done (correction 3, 02/12/2026): `noise_level()` and `noise_by_aoa()` in `src/data_prep.py`, measured after the faulty simulations are removed, with two estimates. RMS: sigma = 0.0714 (CL), 0.0122 (CD), maximum R² = 0.969 and 0.322. Robust (1.4826 x median): sigma = 0.0081 and 0.0011, maximum R² = 0.9996 and 0.994. The corrected comparison in notebook 02 is still to do (module 2).
 
 ## Flaw 7 - Rounding to 6 decimals lets near-identical shapes cross the train/test split
 
@@ -72,8 +72,8 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **AI output:** the text said most airfoils in the dataset are cambered, without showing it.
 - **How it was found:** nothing in the notebook supported the claim.
 - **Found by:** Clement Adam (review of module 1, 30/11/2026).
-- **Check:** the claim turns out to be true: 87% of the shapes have CL > 0.05 at 0 deg, which a symmetric airfoil would not.
-- **Fix:** planned. Add this check to the notebook next to the sentence.
+- **Check:** the claim turns out to be true: 87% of the shapes have CL > 0.05 at 0 deg, which a symmetric airfoil would not. But the 0.05 threshold is below the RMS noise of CL (0.07), so the median CL at 0 deg (0.264) and the 91% of shapes with CL > 0 are the safer evidence. The same sentence also linked the CD minimum to the zero-lift angle, which nothing supported.
+- **Fix:** done on 02/12/2026 (correction 4, prompt 5 in PROMPT_LOG.md). A notebook cell now computes the figures per shape (1,482 shapes have a row at 0 deg), and the text only says that camber is common; the link with the CD minimum is removed.
 
 ## Flaw 9 - "Extreme values above 500" is one faulty simulation
 
@@ -82,7 +82,7 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** counting the rows: only one row is above 500 (CL/CD = 536); the next largest value is 88.
 - **Found by:** Clement Adam (review of module 1, 30/11/2026).
 - **Check:** the row (Eppler 378 at 5 deg, CL = 1.26, CD = 0.0023) is not a physical extreme but a faulty simulation: on the same shape CD jumps from 0.017 to 0.058 and back to 0.012 between consecutive angles.
-- **Fix:** data part done on 02/12/2026 (prompt 3 in PROMPT_LOG.md). Clement chose a physical rule: a CD below the Blasius bound (2 x 1.328 / sqrt(Re) = 0.0084 at Re = 1e5) is impossible, and every file with such a value is removed entirely. 11 files and 104 rows are removed, Eppler 378 included; the largest CL/CD is now 62.1 and the smallest CD 0.0087. The wrong sentence of section 5 ("above 500") is still to be rewritten (correction 4).
+- **Fix:** data part done on 02/12/2026 (prompt 3 in PROMPT_LOG.md). Clement chose a physical rule: a CD below the Blasius bound (2 x 1.328 / sqrt(Re) = 0.0084 at Re = 1e5) is impossible, and every file with such a value is removed entirely. 11 files and 104 rows are removed, Eppler 378 included; the largest CL/CD is now 62.1 and the smallest CD 0.0087. The wrong sentence of section 5 ("above 500") was rewritten on 02/12/2026 (correction 4): a cell now gives the quantiles of CL/CD after cleaning (median 16.9, 99th percentile 44.7, maximum 62.1).
 
 ## Flaw 10 - File names counted as distinct shapes in the threshold table
 

@@ -164,3 +164,65 @@ def duplicate_disagreement(df):
         "abs_diff_cl": np.abs(pairs["cl_a"].to_numpy() - pairs["cl_b"].to_numpy()),
         "abs_diff_cd": np.abs(pairs["cd_a"].to_numpy() - pairs["cd_b"].to_numpy()),
     })
+
+
+# Factor between the median of |D| and the standard deviation of D when D is
+# normal and centred: median(|D|) = 0.6745 * std(D), so std(D) = 1.4826 * median(|D|).
+MAD_TO_STD = 1.4826
+
+
+def _sigma_from_pairs(abs_diff):
+    """Noise standard deviation of one simulation, from the gaps between duplicates.
+
+    If two simulations of the same case have independent errors of standard
+    deviation sigma, their difference D has a variance 2 * sigma^2, so
+    sigma = std(D) / sqrt(2). Two estimates of std(D):
+    - RMS: sqrt(mean(D^2)), sensitive to the few very large gaps;
+    - robust: 1.4826 * median(|D|), describes the typical gap.
+    """
+    d = np.asarray(abs_diff, dtype=float)
+    sigma_rms = np.sqrt(np.mean(d**2)) / np.sqrt(2)
+    sigma_robust = MAD_TO_STD * np.median(d) / np.sqrt(2)
+    return sigma_rms, sigma_robust
+
+
+def noise_level(df):
+    """Simulation noise and best reachable R2 for cl and cd.
+
+    Uses the pairs of duplicate simulations (same shape, same angle, different
+    files). R2 max = 1 - sigma^2 / variance of the target: a model cannot
+    explain the part of the variance that is noise. Also returns the share of
+    the squared gaps that comes from the 5% largest gaps.
+    """
+    pairs = duplicate_disagreement(df)
+    rows = []
+    for target in ["cl", "cd"]:
+        gaps = pairs[f"abs_diff_{target}"].to_numpy()
+        sigma_rms, sigma_robust = _sigma_from_pairs(gaps)
+        variance = df[target].var()
+        squared = np.sort(gaps**2)[::-1]
+        top5_share = squared[: max(1, len(squared) // 20)].sum() / squared.sum()
+        rows.append({
+            "target": target,
+            "n_pairs": len(gaps),
+            "std_target": np.sqrt(variance),
+            "sigma_rms": sigma_rms,
+            "r2_max_rms": 1 - sigma_rms**2 / variance,
+            "sigma_robust": sigma_robust,
+            "r2_max_robust": 1 - sigma_robust**2 / variance,
+            "top5pct_share_of_squared_gaps": top5_share,
+        })
+    return pd.DataFrame(rows).set_index("target")
+
+
+def noise_by_aoa(df):
+    """RMS and robust noise sigma of cl and cd for each angle of attack."""
+    pairs = duplicate_disagreement(df)
+    rows = []
+    for aoa, group in pairs.groupby("aoa"):
+        row = {"aoa": aoa, "n_pairs": len(group)}
+        for target in ["cl", "cd"]:
+            row[f"sigma_rms_{target}"], row[f"sigma_robust_{target}"] = \
+                _sigma_from_pairs(group[f"abs_diff_{target}"])
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("aoa")
