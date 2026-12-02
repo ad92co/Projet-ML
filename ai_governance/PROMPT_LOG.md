@@ -201,3 +201,20 @@ The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per
 - **How the prompt was built:** the assistant first computed the figures on the cleaned data, then proposed the two new texts. Clement had no objection to the wording, so the texts are the assistant's proposal, accepted as is.
 - **What came back:** (1) section 5: the "above 500" sentence is replaced by a cell with the quantiles of CL/CD after cleaning (maximum 62.1) and a sentence saying the old extreme value came from one faulty simulation. (2) section 6: a cell computes CL at 0 deg per shape (median 0.264; 90.8% of shapes above 0; 86.6% above 0.05), and the text now says only that camber is common in this dataset.
 - **What we kept, changed or rejected, and why:** the assistant dropped, on its own, the claim that the CD minimum is close to the zero-lift angle, because nothing in the notebook supported it. It also checked a first wording against the CL noise: the 0.05 threshold is below sigma = 0.07, so the median and the 91% are put forward. A median of 0.264 was first written as "0.27" in the text; it was caught when reading the outputs and corrected.
+
+### Prompt 6 - Module 2: train/test split and cross-validation folds
+
+- **Member:** Pierre Bireaud
+- **Module:** 2 - Evaluation protocol and baselines
+- **Tool and date:** Claude (Anthropic), 02/12/2026. Typed by Adrien Corboliou on the group's computer, with Pierre present; the decision is Pierre's.
+- **Goal:** decide the split again after the cleaning of module 1 (new `geometry_id`, 104 rows removed), and regenerate `data/processed/splits.csv`.
+- **How the prompt was built:** the assistant gave the figures needed to choose (33,601 rows, 1,523 shapes; for 15/20/25% test: about 229/305/381 shapes and a spread of the test mean of CL of 0.013/0.008/0.007 over 30 draws; 5 folds of about 243 shapes or 10 folds of about 121), recalled that grouping by `geometry_id` is required, that the fold assignment of `GroupKFold` depends on the scikit-learn version, and that `GroupKFold` can shuffle since version 1.6. Pierre answered with this decision:
+
+  ```
+  Décision : je garde / je change le découpage : test = 20 %,
+  graine = 42, 5 plis GroupKFold sans shuffle,
+  toujours groupés par geometry_id, parce que [ce paramétrage offre un compromis optimal : 20 % garantit une stabilité suffisante de l'évaluation sur le test sans amputer excessivement la base d'apprentissage, 5 plis limitent le coût de calcul des hyperparamètres d'Adrien tout en conservant des plis robustes, et le stockage explicite des assignations dans splits.csv sécurise la reproductibilité inter-modules en évitant toute divergence liée aux versions de scikit-learn].
+  ```
+
+- **What came back:** no change was needed in `src/evaluation.py` (it already used these settings). The decision and its figures were added to section 1 of notebook 02, with a check that `splits.csv` has one row per row of the cleaned data. Notebook 02 was run on the group's Anaconda setup (scikit-learn 1.7.2): 305 test shapes (6,869 rows), 5 folds of 243 or 244 shapes, no shape in two places, 421 shapes would leak with a split by name. Baselines on the cleaned data (CV R²): linear regression 0.956 (CL), 0.135 (CD), 0.686 (CL/CD).
+- **What we kept, changed or rejected, and why:** kept as Pierre decided. The noise comparison of section 4 (flaw 6) is still to be fixed in the next step.
