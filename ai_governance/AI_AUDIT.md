@@ -158,3 +158,11 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** Adrien Corboliou compared the data used by each statement with the rules written in the notebooks and in `src/evaluation.py`.
 - **Found by:** Adrien Corboliou (02/12/2026).
 - **Fix:** the descriptive statistics on the whole cleaned data are declared as such in the report and in notebook 01 (they are not used to choose or tune a model; the comparison with the models uses the training rows, flaw 13); the two caveats are added to the report.
+
+## Flaw 18 - The tuned tree was said to be the best baseline for CL/CD
+
+- **Stage:** notebook `02b_grid_search_baselines.ipynb`, section 4 (text written by the AI assistant before the run on our setup)
+- **AI output:** "the tuned tree has the lowest MAE of all baselines" for CD and CL/CD, and "the reference to beat is ... the tuned tree for CD and CL/CD".
+- **How it was found:** by the AI assistant, when reading the results table again: for CL/CD the polynomial of degree 2 has a lower MAE (5.59) than the tuned tree (5.80). The text also said the run takes "about half an hour"; it took about 5.5 hours on our setup.
+- **Found by:** the AI assistant (07/12/2026).
+- **Fix:** the text now says the tree is the best baseline for CD only, the references to beat are the polynomial for CL and CL/CD and the tree for CD, and the real run time is given.

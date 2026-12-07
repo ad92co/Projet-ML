@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import GroupKFold, GroupShuffleSplit
+from sklearn.model_selection import GridSearchCV, GroupKFold, GroupShuffleSplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SPLITS_CSV = PROJECT_ROOT / "data" / "processed" / "splits.csv"
@@ -19,6 +19,11 @@ N_FOLDS = 5
 # Relative errors are only computed where |true value| is above this,
 # so values close to zero do not blow up the percentage.
 REL_ERROR_MIN = {"cl": 0.05, "cd": 0.0, "cl_cd": 1.0}
+# Metric used to choose hyperparameters and models, per target (group decision,
+# week 3): R2 for CL; MAE for CD and CL/CD, whose RMSE and R2 are dominated by
+# a few aberrant simulations. All other metrics are still reported.
+SELECTION_SCORING = {"cl": "r2", "cd": "neg_mean_absolute_error",
+                     "cl_cd": "neg_mean_absolute_error"}
 
 
 def make_splits(df, group_col="geometry_id"):
@@ -144,3 +149,50 @@ def nested_cv_select(model, param_name, values, df, splits, features, target):
         scores = regression_metrics(df.loc[va, target], m.predict(df.loc[va, features]), target)
         rows.append({"fold": k, param_name: best, **scores})
     return pd.DataFrame(rows), pd.DataFrame(curves)
+
+
+def _inner_folds(fold_values, outer_fold):
+    """(train, validation) positions for the folds other than outer_fold."""
+    fold_values = np.asarray(fold_values)
+    return [(np.where((fold_values != outer_fold) & (fold_values != j))[0],
+             np.where(fold_values == j)[0])
+            for j in range(N_FOLDS) if j != outer_fold]
+
+
+def nested_grid_search(model, param_grid, df, splits, features, target,
+                       scoring=None, n_jobs=-1):
+    """Grid search with nested cross-validation on the training folds.
+
+    For each outer fold k, GridSearchCV chooses the hyperparameters on the 4
+    other folds only (inner CV, with the same shape-grouped folds), the best
+    model is refitted on those 4 folds and scored on fold k. Fold k is never
+    used to choose, so the cv_scores are an unbiased estimate.
+    The test set is never used.
+
+    Returns (cv_scores, final_params):
+    - cv_scores: one row per outer fold, with the chosen parameters and all
+      metrics of regression_metrics();
+    - final_params: the parameters chosen on all 5 folds, to refit the final
+      model (they come with no score of their own).
+    """
+    scoring = scoring or SELECTION_SCORING[target]
+    train = (splits["split"] == "train").to_numpy()
+    folds = splits["fold"].to_numpy()
+    X, y = df[features], df[target]
+    rows = []
+    for k in range(N_FOLDS):
+        outer_tr = train & (folds != k)
+        va = train & (folds == k)
+        gs = GridSearchCV(clone(model), param_grid, scoring=scoring,
+                          cv=_inner_folds(folds[outer_tr], k), n_jobs=n_jobs, refit=True)
+        gs.fit(X[outer_tr], y[outer_tr])
+        scores = regression_metrics(y[va], gs.predict(X[va]), target)
+        rows.append({"fold": k, "params": gs.best_params_, **scores})
+    cv_scores = pd.DataFrame(rows)
+
+    all_folds = [(np.where(folds[train] != j)[0], np.where(folds[train] == j)[0])
+                 for j in range(N_FOLDS)]
+    gs = GridSearchCV(clone(model), param_grid, scoring=scoring, cv=all_folds,
+                      n_jobs=n_jobs, refit=False)
+    gs.fit(X[train], y[train])
+    return cv_scores, gs.best_params_

@@ -293,3 +293,22 @@ Kept for transparency; they are smaller steps of the same work.
 
 - **What came back:** this log organised by week; the push command for GitHub. Every other metric is still reported for every model.
 - **What we kept, changed or rejected, and why:** kept. Open point: the metric for CL/CD is not set yet.
+
+### Prompt 11 - Grid search of the baselines
+
+- **Member:** Pierre Bireaud
+- **Module:** 2 - Evaluation protocol and baselines
+- **Tool and date:** Claude (Anthropic), 07/12/2026. Typed by Adrien Corboliou, with Pierre present; the decisions are Pierre's.
+- **Goal:** find the best configuration of the baselines (Lab 6, part II) with the group's selection metric.
+- **How the prompt was built:** the assistant gave the exploration on the validation folds (degree 3 and 4 polynomials collapse on CD, Ridge changes little, larger tree leaves help a bit) and asked Pierre for the grids and the validation method. Pierre answered, and confirmed that CL/CD is chosen like CD (MAE and median relative error):
+
+  ```
+  Décision (Pierre) :
+
+  * grilles : degrés polynomiaux `[1, 2, 3]`, `alpha` Ridge `np.logspace(-3, 3, 13)`, et pour l'arbre de décision : `max_depth` `[3, 5, 7, 10, None]`, `min_samples_leaf` `[5, 10, 20, 50]`, `min_samples_split` `[10, 20, 50]` (avec `criterion="absolute_error"` pour $C_D$ et $C_L/C_D$) ;
+  * validation : imbriquée,
+  parce que ces grilles modérées évitent de surapprendre sur les 5 % de simulations aberrantes, et que la validation imbriquée sépare strictement l'optimisation des hyperparamètres de l'évaluation, garantissant une estimation robuste et non biaisée de la généralisation.
+  ```
+
+- **What came back:** `SELECTION_SCORING` (R² for CL, MAE for CD and CL/CD) and `nested_grid_search()` in `src/evaluation.py` (GridSearchCV inside each outer fold, on the 4 other shape-grouped folds; the parameters chosen on all 5 folds are kept for the final refit), and notebook `02b_grid_search_baselines.ipynb`. Results: degree 2 is chosen almost everywhere and Ridge changes nothing measurable; the tuned tree with the absolute-error criterion is the best baseline for CD (MAE 0.0076, median relative error 9% against 31% for the polynomial); the polynomial stays the best baseline for CL (R² 0.963) and CL/CD (MAE 5.59).
+- **What we kept, changed or rejected, and why:** kept. The run took about 5.5 hours on our setup: the absolute-error criterion of the tree is very slow in scikit-learn 1.7.2 (3.6 hours for CD). Reducing the grid was discussed but not needed, since the full run finished; the cost is reported in the notebook. The assistant wrote a wrong sentence on CL/CD in the interpretation (flaw 18).

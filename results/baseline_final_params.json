@@ -1,0 +1,29 @@
+{
+ "polynomial_ridge/cl": {
+  "polynomialfeatures__degree": 2,
+  "ridge__alpha": 31.622776601683793
+ },
+ "polynomial_ridge/cd": {
+  "polynomialfeatures__degree": 2,
+  "ridge__alpha": 316.22776601683796
+ },
+ "polynomial_ridge/cl_cd": {
+  "polynomialfeatures__degree": 2,
+  "ridge__alpha": 0.001
+ },
+ "decision_tree_tuned/cl": {
+  "max_depth": null,
+  "min_samples_leaf": 10,
+  "min_samples_split": 10
+ },
+ "decision_tree_tuned/cd": {
+  "max_depth": null,
+  "min_samples_leaf": 50,
+  "min_samples_split": 10
+ },
+ "decision_tree_tuned/cl_cd": {
+  "max_depth": 10,
+  "min_samples_leaf": 20,
+  "min_samples_split": 10
+ }
+}
