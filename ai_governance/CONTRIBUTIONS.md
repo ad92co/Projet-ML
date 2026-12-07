@@ -31,3 +31,4 @@ The brief asks for one module per student. We are three, so the pipeline is spli
 | 02/12/2026 | Adrien Corboliou | Checked the week 2 deliverables against the brief, reviewed the report drafted with the AI assistant, built the submission zip (prompt 9) |
 | 02/12/2026 | Pierre Bireaud | Audit of notebook 02: traced the rows used by every cell and found flaws 13 and 14 (test set in the noise ceiling, nesting lost for the tree depth); corrected notebook 02 run on the group's setup |
 | 02/12/2026 | Adrien Corboliou | Audit of the report and notebooks 01-02: checked every figure and claim against the notebook outputs and found flaws 15 to 17; corrected notebooks run on the group's setup |
+| 07/12/2026 | All | Week 3: chose the main metric per target (R² for CL, MAE and median relative error for CD), organised the prompt log by week, decided to push to GitHub (prompt 10) |

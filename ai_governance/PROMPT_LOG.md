@@ -1,6 +1,8 @@
 # Prompt log
 
-The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per student, showing how the prompt constrained the model (data schema, assumptions, leakage guardrails). Prompts and decisions are copied as they were sent. They were typed by Adrien Corboliou on the group's computer, with the member concerned present; the decisions are that member's.
+The brief asks for 4 to 6 high-stakes interactions with an LLM, at least one per student, showing how the prompt constrained the model (data schema, assumptions, leakage guardrails). The log is organised by project week; each week lists its main prompts first. Prompts and decisions are copied as they were sent. They were typed by Adrien Corboliou on the group's computer, with the member concerned present; the decisions are that member's.
+
+# Week 2 - Data preparation and baseline
 
 ## Main prompts (6)
 
@@ -270,3 +272,24 @@ Kept for transparency; they are smaller steps of the same work.
 - **How the prompt was built:** the assistant first computed the figures on the cleaned data, then proposed the two new texts. Clement had no objection to the wording, so the texts are the assistant's proposal, accepted as is.
 - **What came back:** (1) section 5: the "above 500" sentence is replaced by a cell with the quantiles of CL/CD after cleaning (maximum 62.1) and a sentence saying the old extreme value came from one faulty simulation. (2) section 6: a cell computes CL at 0 deg per shape (median 0.264; 90.8% of shapes above 0; 86.6% above 0.05), and the text now says only that camber is common in this dataset.
 - **What we kept, changed or rejected, and why:** the assistant dropped, on its own, the claim that the CD minimum is close to the zero-lift angle, because nothing in the notebook supported it. It also checked a first wording against the CL noise: the 0.05 threshold is below sigma = 0.07, so the median and the 91% are put forward. A median of 0.264 was first written as "0.27" in the text; it was caught when reading the outputs and corrected.
+
+# Week 3 - Grid search and ensemble models (Lab 6)
+
+### Prompt 10 - Group decision: main metric, prompt log, GitHub
+
+- **Members:** whole group (Adrien Corboliou, Clement Adam, Pierre Bireaud)
+- **Module:** all
+- **Tool and date:** Claude (Anthropic), 07/12/2026. Typed by Adrien Corboliou, with the group.
+- **Goal:** choose the metric used to select the final model before tuning any model, since the tuning criterion depends on it.
+- **How the prompt was built:** the assistant ran a first exploration on the 5 validation folds only (test set untouched): grid of polynomial degrees and trees, bagging, random forest, extra trees, gradient boosting, voting, feature selection, a finer filter of faulty simulations. Main finding: ensembles barely improve RMSE and R², but a gradient boosting with an absolute loss lowers the median relative error on CD from about 30% to 7% while its R² drops. It then described what each metric measures on this data (RMSE/R² dominated by the few aberrant simulations, MAE a compromise, median relative error the typical case).
+- **Group decision (verbatim):**
+
+  ```
+  métrique principale : par cible : R² (ou RMSE) pour $C_L$ et MAE (complétée par l'erreur relative médiane) pour $C_D$,parce que les deux cibles ne réagissent pas de la même manière aux valeurs aberrantes : pour $C_L$, le bruit est faible et le $R^2$ est très discriminant (0,96 pour un plafond de 0,97), alors que pour $C_D$, les 5 % de paires aberrantes écrasent la variance (plafond $R^2 \approx 0,33$). Utiliser la MAE sur $C_D$ permet de s'affranchir de ce bruit extrême et oriente le choix vers une fonction de perte absolue, qui fait chuter l'erreur relative médiane de 30 % à 7 % ;
+
+  Pour les prompt mets en par semaine et ne te limite pas à 6, on changera plus tard si besoin
+  Pour Github on peut push maintenant
+  ```
+
+- **What came back:** this log organised by week; the push command for GitHub. Every other metric is still reported for every model.
+- **What we kept, changed or rejected, and why:** kept. Open point: the metric for CL/CD is not set yet.
