@@ -174,3 +174,35 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** by the AI assistant, when checking the text against the outputs of the run on our setup: the MAE is 0.0070 (5.6%), and the prediction time is 70 to 130 ms on our computer. Timings depend on the machine and must never be copied from another run.
 - **Found by:** the AI assistant (08/12/2026).
 - **Fix:** the text now gives the figures of our run.
+
+## Flaw 20 - Grid edges not reported, and a hyperparameter with no effect
+
+- **Stage:** notebook `02b_grid_search_baselines.ipynb` (first version), code and text written by the AI assistant from Pierre's grid
+- **AI output:** the notebook never said when a chosen value sat on the edge of the grid: `alpha` = 0.001 for CL/CD (lower edge, 5 folds out of 5), `min_samples_leaf` = 50 for CD (upper edge, 5 folds out of 5), degree 3 with `alpha` = 1000 in one fold of CD. It also tuned `min_samples_split` in [10, 20, 50] without noticing that, with leaves of at least 10 rows, a node needs 20 rows to be split anyway: the values 10 and 20 (and all three with leaves of 50) give the same trees, so the grid fitted the same trees three times and "10 was chosen" means nothing.
+- **How it was found:** Pierre Bireaud compared every chosen value with the bounds of the grid and checked what each hyperparameter can change (review method suggested by the assistant, without pointing to the values).
+- **Found by:** Pierre Bireaud (08/12/2026).
+- **Fix:** new grids decided by Pierre (prompt 14): `alpha` from 0 to 10,000; tree `max_depth` [7, 10, None] and `min_samples_leaf` [20, 50, 100, 200], without `min_samples_split` (12 combinations instead of 60). The notebook now flags the edges in its output.
+
+## Flaw 21 - The polynomial was tuned on a metric that its loss does not target
+
+- **Stage:** notebook 02b, design of the comparison (AI assistant)
+- **AI output:** the Ridge polynomial, which minimises the squared error (it predicts a mean), was tuned and compared on the MAE for CD and CL/CD (which rewards a median), without saying so. The tuned polynomial was then no better than the week 2 one on CD (MAE 0.0096 against 0.0095), and the "best baseline for CD" was a tree that minimises the absolute error, compared with squared-loss models.
+- **How it was found:** Pierre Bireaud listed, for every model and target, the loss minimised in training and the metric used to choose it.
+- **Found by:** Pierre Bireaud (08/12/2026).
+- **Fix:** the notebook now states the mismatch and its consequence (a squared-loss model cannot be tuned towards the MAE), and that the models of notebook 03 must use an absolute loss on CD and CL/CD for a fair comparison, as the gradient boosting does.
+
+## Flaw 22 - Claims of section 4 not supported by the outputs
+
+- **Stage:** notebook 02b, section 4 (text written by the AI assistant)
+- **AI output and check:** "Ridge barely changes the scores" (false for CD: R² 0.176 to 0.150); "the tuned tree improves on the week 2 tree" for CL/CD (true for the MAE only; RMSE and R² get worse); "stays behind the polynomial" (gap of 0.21, about the spread across folds); "most of the gain comes from the absolute-error criterion rather than from the grid" (no cell tested it); "the chosen parameters are stable" (partly false: depth 10 in 4 folds of CD, but None in the final choice); "each grid point is fitted 4 times" (the final 5-fold search is extra); the selection metric copied by hand instead of derived from `SELECTION_SCORING`; bar charts with truncated axes that exaggerate the gaps.
+- **How it was found:** Pierre Bireaud matched every sentence of section 4 with the outputs.
+- **Found by:** Pierre Bireaud (08/12/2026).
+- **Fix:** section 4 rewritten from the new run; two control trees added on CD (absolute criterion without tuning, squared criterion with tuning), which show that the gain needs both the criterion and the large leaves; metric derived from `SELECTION_SCORING`; axes start at 0 with the values written on the bars.
+
+## Flaw 23 - A notebook cell overwritten when inserting new cells
+
+- **Stage:** notebook 02b, second version (edit by the AI assistant)
+- **AI output:** when inserting the two control cells, the assistant replaced cells by their old index, so the cell that builds the comparison table was overwritten and the figure cell failed (`NameError: all_scores`).
+- **How it was found:** by the AI assistant, in its own test run, after the notebook had already been started on our setup; that run was stopped and restarted with the fixed file.
+- **Found by:** the AI assistant (08/12/2026).
+- **Fix:** the comparison cell restored; the notebook is checked end to end before each run on our setup.

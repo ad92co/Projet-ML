@@ -354,3 +354,19 @@ Kept for transparency; they are smaller steps of the same work.
 
 - **What came back:** section 7b of notebook 01: the selection table (MI and F, k = 5, 7, 9, inside the pipeline, validation folds only), the inputs dropped by the MI selection, and the explanation.
 - **What we kept, changed or rejected, and why:** kept; the finer filter is reported as a limit in the report.
+
+### Prompt 14 - Audit of the grid search and second run
+
+- **Member:** Pierre Bireaud
+- **Module:** 2 - Evaluation protocol and baselines
+- **Tool and date:** Claude (Anthropic), 08/12/2026. Typed by Adrien Corboliou, with Pierre present; the decisions are Pierre's.
+- **Goal:** fix the grid search after Pierre's audit (flaws 20 to 22).
+- **How the prompt was built:** the assistant checked Pierre's audit point by point, separated the AI's flaws from a group decision (R² kept for CL, discussed as a limit), and proposed three levels of fix: A text only, B targeted rerun with wider grids and two controls (about 1.5 hours), C B plus a robust polynomial. Pierre answered:
+
+  ```
+  Décision (Pierre) : option B ; grilles : pour le polynôme/Ridge `alpha` élargi de `0` à `10 000`, et pour l'arbre de décision `min_samples_leaf` `[20, 50, 100, 200]` et `max_depth` `[7, 10, None]` (sans `min_samples_split`, soit 12 combinaisons au lieu de 60) avec les deux contrôles sur le critère absolu,
+  parce que ce compromis transforme une simple limite méthodologique en une véritable amélioration expérimentale très défendable à l'oral, pour un temps de calcul raisonnable d'environ 1 h 30. L'élargissement d'`alpha` et le resserrement de la grille de l'arbre vers des feuilles plus grandes résolvent directement les problèmes de bords de grille et de surapprentissage sur les valeurs aberrantes, tout en vérifiant rigoureusement la pertinence du critère absolu sans s'alourdir avec l'ajout d'un nouveau modèle (`HuberRegressor`).
+  ```
+
+- **What came back:** the second version of notebook 02b (new grids, edges flagged in the output, two control trees on CD, metric derived from `SELECTION_SCORING`, axes from 0, section 4 rewritten). Main new result: on CD, neither the absolute criterion alone (MAE about 0.0116) nor the tuning alone (about 0.0096) explains the gain; only their combination reaches about 0.0077.
+- **What we kept, changed or rejected, and why:** kept. The smallest leaves for CL and CL/CD (20 rows) are now on the lower edge; this is reported as a limit.
