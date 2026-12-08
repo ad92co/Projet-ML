@@ -6,7 +6,7 @@
 \setlist{nosep,leftmargin=1.4em}
 \setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
 \hypersetup{colorlinks,urlcolor=blue!50!black,linkcolor=black}
-\title{\textbf{Predicting airfoil lift and drag from shape coefficients}\\[2pt]\large Week 2 report: data preparation and baseline}
+\title{\textbf{Predicting airfoil lift and drag from shape coefficients}\\[2pt]\large Weeks 2 and 3: data preparation, baselines and ensemble models}
 \author{Group 01 -- Adrien Corboliou, Clement Adam, Pierre Bireaud\\ ESILV A4, Machine Learning project}
 \date{2 December 2026}
 \begin{document}
@@ -104,17 +104,72 @@ Computing $C_L/C_D$ as the ratio of the linear $C_L$ and $C_D$ predictions gives
 \item The tree is worse than the polynomial on $C_L$: it predicts by steps a quantity that grows smoothly with the angle.
 \end{itemize}
 
-\section{Limits and plan for week 3}
+\section{Week 3: tuned baselines and ensemble models}
+
+\subsection{Choice of the selection metric (group decision)}
+Section 4 showed that the RMSE and $R^2$ of $C_D$ are dominated by a few aberrant simulations. Before tuning anything, the group chose the metric used to select models: $R^2$ for $C_L$, whose noise ceiling is high (0.970 on the training rows) and where $R^2$ still separates models; the MAE, completed by the median relative error, for $C_D$ and $C_L/C_D$. Every metric is still reported. The choice has a consequence on the models: a squared loss predicts a mean and is pulled by the aberrant values, while an absolute loss predicts a median.
+
+\subsection{Grid search of the baselines (module 2, Pierre Bireaud)}
+All tuning uses \textbf{nested cross-validation}: in each of the 5 folds, \texttt{GridSearchCV} chooses the hyperparameters on the 4 other folds only (folds grouped by shape), and the chosen model is scored on the fifth, which took no part in the choice. The test set is still unused.
 \begin{itemize}
-\item Only one Reynolds number and angles from $-4^\circ$ to $8^\circ$: the models will not be valid outside this range.
-\item The Blasius rule only removes the impossible values; some faulty simulations are probably left (large gap between RMS and robust noise). A finer filter must be decided on the training data only.
-\item Week 3 (module 3, Adrien Corboliou): random forest, gradient boosting and a neural network, with hyperparameters chosen by nested cross-validation on the same folds; test of the geometric descriptors as an alternative description of the shape; comparison with the baselines of Table~\ref{tab:base} using RMSE, MAE and median relative error.
+\item \textbf{Polynomial with Ridge} (degree 1 to 3, $\alpha$ from 0 to $10^4$): degree 2 is chosen almost everywhere, and the tuned model does not beat the plain degree-2 polynomial. For $C_D$ and $C_L/C_D$ this is expected: Ridge minimises a squared loss and cannot be tuned towards the MAE.
+\item \textbf{Decision tree} (\texttt{max\_depth} in \{7, 10, None\}, \texttt{min\_samples\_leaf} in \{20, 50, 100, 200\}), with the absolute-error criterion for $C_D$ and $C_L/C_D$. For $C_D$ it becomes the best baseline: MAE 0.0076 against 0.0095 for the polynomial, median relative error 9\% against 31\%.
+\item \textbf{Two controls on $C_D$} show where this gain comes from: the absolute criterion alone on a fully grown tree gives MAE 0.0116 (it learns every simulation, aberrant ones included); the tuning alone with the squared criterion gives 0.0096. Only the combination, absolute criterion and leaves of 50 to 100 rows, reaches 0.0076: a large leaf takes the median of many simulations.
+\end{itemize}
+A first version of this grid search, with \texttt{min\_samples\_split} in the grid, took 5.5 hours on our computer. Pierre's audit showed that this parameter had no effect (with leaves of at least 10 rows, a node needs 20 rows to be split anyway), that several chosen values were on the edge of the grid, and that some statements were not supported (\texttt{AI\_AUDIT.md}, flaws 20 to 22). The second version takes about one hour.
+
+\subsection{Feature selection (module 1, Clement Adam)}
+\texttt{SelectKBest} inside the pipeline, with the gradient boosting of section 5.4 on $C_D$: keeping all 9 inputs always gives the best MAE (0.0070). With the mutual-information score, the selection drops the angle of attack, the most important input, because the duplicate rows bias the estimator (section 2); the median relative error then rises from 5.7\% to 18\%. Selection is therefore documented as not useful. A finer filter of faulty simulations was not added: the absolute loss already reduces their weight, and a full rerun would cost more than six hours.
+
+\subsection{Ensemble models (module 3, Adrien Corboliou)}
+Three ensemble models, tuned by nested cross-validation on the same folds: \textbf{gradient boosting} (\texttt{HistGradientBoostingRegressor}, squared loss for $C_L$ and absolute loss for $C_D$ and $C_L/C_D$; learning rate, depth, number of trees and leaf size tuned; early stopping switched off, because by default it sets aside 10\% of the rows at random, ignoring the shapes), a \textbf{random forest} (bagging of trees, on $C_L$), and a \textbf{voting} model averaging the degree-2 polynomial and the gradient boosting.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{llccc}\toprule
+Target (metric) & Model & Selection metric & Median rel. error & $R^2$\\\midrule
+$C_L$ ($R^2$) & polynomial (deg. 2) & 0.963 & 7.0\% & 0.963\\
+ & gradient boosting & 0.960 & 7.9\% & 0.960\\
+ & random forest & 0.954 & 9.3\% & 0.954\\
+ & voting (poly + boosting) & \textbf{0.964} & 7.2\% & 0.964\\\midrule
+$C_D$ (MAE) & polynomial (deg. 2) & 0.0095 & 31.3\% & 0.176\\
+ & tuned tree (absolute) & 0.0076 & 9.1\% & 0.022\\
+ & gradient boosting (absolute) & \textbf{0.0070} & \textbf{5.6\%} & 0.047\\
+ & voting (poly + boosting) & 0.0080 & 19.1\% & 0.163\\\midrule
+$C_L/C_D$ (MAE) & polynomial (deg. 2) & 5.59 & 20.7\% & 0.762\\
+ & tuned tree (absolute) & 5.80 & 21.3\% & 0.692\\
+ & gradient boosting (absolute) & \textbf{4.74} & \textbf{12.5\%} & 0.731\\
+ & voting (poly + boosting) & 4.99 & 14.8\% & 0.761\\\bottomrule
+\end{tabular}
+\caption{Cross-validation scores (mean over the 5 validation folds; standard deviations across folds: at most 0.002 on $R^2$ of $C_L$, 0.0003 on the MAE of $C_D$, 0.21 on the MAE of $C_L/C_D$).}\label{tab:ens}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{03_model_comparison.png}
+\caption{Selection metric of every model, per target (axes start at 0; error bars: standard deviation across folds).}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{$C_L$:} no ensemble beats the polynomial; the voting model and the polynomial are equal within the spread across folds. $C_L$ is close to its noise ceiling, so the small and readable polynomial stays the best choice.
+\item \textbf{$C_D$ and $C_L/C_D$:} gradient boosting with the absolute loss is the best model: the median relative error falls from 31\% to 5.6\% for $C_D$ and from 21\% to 12.5\% for $C_L/C_D$, while its $R^2$ stays low.
+\item \textbf{Why:} on the 268 training rows of a $C_D$ spike (a proxy for the aberrant simulations), the absolute-loss boosting makes a larger error than the squared-loss polynomial (MAE 0.037 against 0.034), and on all the other rows a much smaller one (0.0067 against 0.0093). It fits the typical simulations and gives up on the aberrant ones. The voting model sits between its two members, as any average does.
+\item \textbf{Geometric descriptors:} adding the four descriptors to the 9 inputs changes almost nothing for $C_L$ and $C_D$ and slightly lowers the MAE of $C_L/C_D$ (4.64 against 4.74), within the spread across folds; replacing the CST coefficients by them is worse for every target. The 9 inputs are kept.
+\item \textbf{Cost:} on our computer, \texttt{GradientBoostingRegressor} takes about 8 times longer to fit than the histogram version used here. The gradient boosting models weigh 0.3 to 1 MB and predict 1,000 rows in 40 to 90 ms; the random forest weighs 38 MB; the polynomial weighs 2 kB, predicts in 4 ms and its 55 coefficients can be read.
 \end{itemize}
 
+\subsection{Limits}
+\begin{itemize}
+\item The nested loop protects the values of the grids, but the loss per target, the families of models, the grids and the inputs were chosen after looking at the validation folds: the scores may be slightly optimistic. The test set, never used so far, will be the real control (week 4).
+\item The grids are compact: the number of trees is always 300, the largest value, and the smallest leaves of the trees for $C_L$ and $C_L/C_D$ sit on the lower edge.
+\item Only one Reynolds number and angles from $-4^\circ$ to $8^\circ$; the faulty simulations left in the data still dominate $R^2$ and RMSE for $C_D$.
+\end{itemize}
+
+\subsection{Plan for week 4}
+Choose the final model per target on the validation folds, refit it on the whole training set and score it \textbf{once} on the test set, with the baselines; add one algorithm outside the course, justified by a scientific reference (a neural network, as used by the dataset authors); compare with the published performance of the dataset; final report and oral defence.
+
 \section{Team work and use of AI}
-\sloppy\textbf{Modules.} Module 1, data preparation: Clement Adam. Module 2, split and baselines: Pierre Bireaud. Module 3, advanced models (week 3): Adrien Corboliou. Details in \texttt{ai\_governance/CONTRIBUTIONS.md}.
+\sloppy\textbf{Modules.} Module 1, data preparation: Clement Adam. Module 2, split and baselines: Pierre Bireaud. Module 3, advanced models: Adrien Corboliou. Details in \texttt{ai\_governance/CONTRIBUTIONS.md}.
 
-\textbf{AI use.} We used Claude (Anthropic) to draft code, notebook text and this report. Each module owner made the methodological decisions (grouping threshold, cleaning rule, noise estimates, split, baselines, input analysis) and wrote their justification; the prompts are in \texttt{PROMPT\_LOG.md}. Every figure in this report comes from the notebooks run on our own setup. We reviewed the AI outputs and recorded the mistakes we caught in \texttt{AI\_AUDIT.md}: among them a split by file name that would have leaked 421 shapes, a comparison of an RMSE with a median, a claim about ``extreme values above 500'' that was a single faulty simulation, and a mutual-information estimate biased by duplicate rows.
+\textbf{AI use.} We used Claude (Anthropic) to draft code, notebook text and this report. Each module owner made the methodological decisions (grouping threshold, cleaning rule, noise estimates, split, baselines, input analysis, grids, losses, models) and wrote their justification; the group chose the selection metric; the prompts are in \texttt{PROMPT\_LOG.md}. Every figure in this report comes from the notebooks run on our own setup. We reviewed the AI outputs and recorded the mistakes we caught in \texttt{AI\_AUDIT.md}: among them a split by file name that would have leaked 421 shapes, a comparison of an RMSE with a median, a claim about ``extreme values above 500'' that was a single faulty simulation, a mutual-information estimate biased by duplicate rows, and, in week 3, grid edges and a hyperparameter with no effect, a polynomial tuned on a metric its loss does not target, early stopping silently active on a split that ignores the shapes, and technical claims that no cell supported (27 entries in total).
 
-\textbf{Reproducibility.} Python 3.13.9 and pinned versions in \texttt{requirements.txt}; run \texttt{notebooks/01} then \texttt{02} (all paths are relative).
+\textbf{Reproducibility.} Python 3.13.9 and pinned versions in \texttt{requirements.txt}; run the notebooks in the order \texttt{01}, \texttt{02}, \texttt{02b}, \texttt{03} (all paths are relative; \texttt{02b} takes about one hour, \texttt{03} about 45 minutes).
 \end{document}

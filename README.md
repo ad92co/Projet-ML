@@ -20,7 +20,7 @@ ai_governance/       CONTRIBUTIONS.md, PROMPT_LOG.md, AI_AUDIT.md
 
 1. Open the project folder in VS Code (File > Open Folder). Install the Python and Jupyter extensions if VS Code asks.
 2. Open a notebook and choose the Anaconda Python as kernel (top right: Select Kernel > Python Environments > base).
-3. Run the notebooks in order with "Run All": `01`, then `02`. Notebook 01 writes the clean data, notebook 02 writes the split that every model uses. (Notebook `03`, advanced models, comes in week 3.)
+3. Run the notebooks in order with "Run All": `01` (data preparation, about 10 minutes), `02` (split and baselines, a few minutes), `02b` (grid search of the baselines, about 1 hour) and `03` (ensemble models, about 45 minutes). Notebook 01 writes the clean data, notebook 02 writes the split that every model uses, and 03 reads the results of 02b. Times measured on our laptop with scikit-learn 1.7.2.
 
 Jupyter in Anaconda Prompt (`jupyter notebook`) works the same way.
 
