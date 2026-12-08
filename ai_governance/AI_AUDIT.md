@@ -166,3 +166,11 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** by the AI assistant, when reading the results table again: for CL/CD the polynomial of degree 2 has a lower MAE (5.59) than the tuned tree (5.80). The text also said the run takes "about half an hour"; it took about 5.5 hours on our setup.
 - **Found by:** the AI assistant (07/12/2026).
 - **Fix:** the text now says the tree is the best baseline for CD only, the references to beat are the polynomial for CL and CL/CD and the tree for CD, and the real run time is given.
+
+## Flaw 19 - Figures of the test run copied as if they were ours
+
+- **Stage:** notebook `03_advanced_models.ipynb`, section 6 (text written by the AI assistant from its own test run, before the run on our setup)
+- **AI output:** "MAE 0.0071 ... median relative error of about 6%" for CD, and "gradient boosting predicts 1,000 rows in about 10 ms".
+- **How it was found:** by the AI assistant, when checking the text against the outputs of the run on our setup: the MAE is 0.0070 (5.6%), and the prediction time is 70 to 130 ms on our computer. Timings depend on the machine and must never be copied from another run.
+- **Found by:** the AI assistant (08/12/2026).
+- **Fix:** the text now gives the figures of our run.

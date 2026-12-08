@@ -312,3 +312,25 @@ Kept for transparency; they are smaller steps of the same work.
 
 - **What came back:** `SELECTION_SCORING` (R² for CL, MAE for CD and CL/CD) and `nested_grid_search()` in `src/evaluation.py` (GridSearchCV inside each outer fold, on the 4 other shape-grouped folds; the parameters chosen on all 5 folds are kept for the final refit), and notebook `02b_grid_search_baselines.ipynb`. Results: degree 2 is chosen almost everywhere and Ridge changes nothing measurable; the tuned tree with the absolute-error criterion is the best baseline for CD (MAE 0.0076, median relative error 9% against 31% for the polynomial); the polynomial stays the best baseline for CL (R² 0.963) and CL/CD (MAE 5.59).
 - **What we kept, changed or rejected, and why:** kept. The run took about 5.5 hours on our setup: the absolute-error criterion of the tree is very slow in scikit-learn 1.7.2 (3.6 hours for CD). Reducing the grid was discussed but not needed, since the full run finished; the cost is reported in the notebook. The assistant wrote a wrong sentence on CL/CD in the interpretation (flaw 18).
+
+### Prompt 12 - Ensemble models
+
+- **Member:** Adrien Corboliou
+- **Module:** 3 - Advanced models
+- **Tool and date:** Claude (Anthropic), 07/12/2026.
+- **Goal:** apply ensemble models (Lab 6, part II) and compare them with the tuned baselines, with the group's selection metric.
+- **How the prompt was built:** the assistant gave the references to beat from notebook 02b and the exploration of ensembles on the validation folds (gradient boosting with an absolute loss beats both references on CD and CL/CD; squared-loss ensembles barely move R²; forests with the absolute criterion would be too slow with scikit-learn 1.7.2). Adrien answered:
+
+  ```
+  Décision (Adrien) :
+
+  * modèles : Gradient Boosting (par exemple `HistGradientBoostingRegressor` ou `GradientBoostingRegressor`), complété par une Random Forest (en comparaison sur $C_L$) et un Voting hybride (Polynôme/Ridge + Gradient Boosting) ;
+  * perte par cible : perte carrée (`squared_error`) pour $C_L$ et perte absolue (`absolute_error`) pour $C_D$ et $C_L/C_D$ ;
+  * grilles : validation imbriquée (`nested_grid_search()` groupée par forme) avec des grilles compactes (Gradient Boosting : `learning_rate` `[0.03, 0.1]`, `max_depth` `[3, 5]`, `n_estimators` `[100, 300]`, `min_samples_leaf` `[10, 20]` ; Random Forest : `n_estimators=100`, `max_depth` `[10, 20, None]`, `min_samples_leaf` `[5, 10]`) ;
+  * entrées : coefficients CST seuls,
+
+  parce que le Gradient Boosting est le seul modèle d'ensemble à supporter nativement la perte absolue (indispensable pour neutraliser les 5 % de valeurs aberrantes sur $C_D$ et $C_L/C_D$ en cohérence avec la MAE de groupe) tout en restant rapide à entraîner, tandis que les grilles resserrées avec `min_samples_leaf` élevé contiennent le temps de calcul et le surapprentissage. Enfin, se limiter aux coefficients CST seuls réduit la dimensionnalité et le risque de colinéarité sans perte de performance, les descripteurs géométriques n'ayant apporté aucun gain significatif lors de l'exploration.
+  ```
+
+- **What came back:** notebook `03_advanced_models.ipynb`, which replaces the v0.1 draft (computed on the data before the corrections): gradient boosting (`HistGradientBoostingRegressor`, the faster of the two options; `GradientBoostingRegressor` is about 20 times slower with the absolute loss, and the number of trees is its parameter `max_iter`), a random forest on CL and a voting model, all with `nested_grid_search()`; a comparison table and figure with all baselines; a cost table (prediction time, model size, interpretability). In the voting model the polynomial was fixed beforehand (degree 2, Ridge alpha = 1) and only the boosting part is tuned, so that no hyperparameter is chosen outside the nested loop.
+- **What we kept, changed or rejected, and why:** kept. Main result: gradient boosting with the absolute loss is the best model for CD and CL/CD; for CL no ensemble beats the polynomial. Open point: the number of trees chosen is always 300, the largest value of the grid.
