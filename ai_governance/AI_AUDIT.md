@@ -238,3 +238,11 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** Adrien Corboliou compared the chosen values with the grids and traced where the ceiling came from.
 - **Found by:** Adrien Corboliou (08/12/2026).
 - **Fix:** the output flags every edge, the text explains that two-value grids put every choice on an edge, and the ceiling now comes from notebook 02 (training rows only, about 0.970).
+
+## Flaw 28 - Turning off early stopping presented as enough to train the network
+
+- **Stage:** options given for prompt 16 (text written by the AI assistant)
+- **AI output:** the options for the neural network implied that with `early_stopping=False` the network would train up to `max_iter`. In fact `MLPRegressor` also stops when the training loss improves by less than `tol = 1e-4` for 10 epochs; this threshold is absolute, and the squared error of CD is already about 1e-4, so the networks for CD stopped after about 15 epochs (one-fold test: MAE 0.0157, R² -1.01, against MAE 0.0101 and R² 0.08 with a standardised target).
+- **How it was found:** the assistant ran the decided pipeline on one fold before the full grid and printed the number of epochs and the scores per target.
+- **Found by:** the AI assistant (08/12/2026), before the run on the group's setup.
+- **Fix:** Adrien chose to standardise the target as well (`TransformedTargetRegressor`, option A of prompt 16); notebook 04 prints the number of epochs of the final networks and scores the same networks without the target scaling as a control.

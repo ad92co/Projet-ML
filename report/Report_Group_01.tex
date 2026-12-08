@@ -5,17 +5,18 @@
 \usepackage{lmodern,microtype,booktabs,graphicx,float,hyperref,enumitem}
 \setlist{nosep,leftmargin=1.4em}
 \setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\graphicspath{{./}{../results/figures/}}
 \hypersetup{colorlinks,urlcolor=blue!50!black,linkcolor=black}
-\title{\textbf{Predicting airfoil lift and drag from shape coefficients}\\[2pt]\large Weeks 2 and 3: data preparation, baselines and ensemble models}
+\title{\textbf{Predicting airfoil lift and drag from shape coefficients}\\[2pt]\large Final report}
 \author{Group 01 -- Adrien Corboliou, Clement Adam, Pierre Bireaud\\ ESILV A4, Machine Learning project}
-\date{2 December 2026}
+\date{10 December 2026}
 \begin{document}
 \maketitle
 
 \section{Project in brief}
 We predict the lift coefficient $C_L$, the drag coefficient $C_D$ and the glide ratio $C_L/C_D$ of an airfoil from its shape and its angle of attack. The shape is given by 8 CST (Class-Shape Transformation) coefficients, 4 for the lower surface and 4 for the upper surface. A fast model of this kind can replace a simulation inside an optimisation loop, which is why the topic fits our major (Modelling and numerical mechanics).
 
-\textbf{Data.} Agarwal et al., \emph{Data} 9(5), 64 (2024), \url{https://doi.org/10.3390/data9050064}, MIT licence: simulated $C_L$ and $C_D$ of about 2{,}900 airfoil files at $Re = 10^5$, angles from $-4^\circ$ to $8^\circ$.
+\textbf{Data.} Agarwal et al. \cite{agarwal2024}, MIT licence: simulated $C_L$ and $C_D$ of about 2{,}900 airfoil files at $Re = 10^5$, angles from $-4^\circ$ to $8^\circ$.
 
 \textbf{Task.} Supervised regression, one model per target. Inputs: \texttt{cst\_1} to \texttt{cst\_8} and \texttt{aoa} (9 numerical features). Metrics: RMSE, MAE, $R^2$ and median relative error, all computed on folds that never share a shape with the training data. The median relative error is only computed where $|C_L| > 0.05$ and $|C_L/C_D| > 1$, to avoid dividing by values close to zero.
 
@@ -163,13 +164,83 @@ $C_L/C_D$ (MAE) & polynomial (deg. 2) & 5.59 & 20.7\% & 0.762\\
 \item Only one Reynolds number and angles from $-4^\circ$ to $8^\circ$; the faulty simulations left in the data still dominate $R^2$ and RMSE for $C_D$.
 \end{itemize}
 
-\subsection{Plan for week 4}
-Choose the final model per target on the validation folds, refit it on the whole training set and score it \textbf{once} on the test set, with the baselines; add one algorithm outside the course, justified by a scientific reference (a neural network, as used by the dataset authors); compare with the published performance of the dataset; final report and oral defence.
+\section{Week 4: neural network, final evaluation and literature}
+
+\subsection{An algorithm outside the course: a multilayer perceptron (module 3, Adrien Corboliou)}
+\textbf{Why.} A feed-forward network with one hidden layer and enough neurons can approximate any continuous function of its inputs \cite{hornik1989,hornik1991}. $C_L$ and $C_D$ are smooth non-linear functions of the shape and the angle, and the authors of the dataset give such a network as their baseline (two layers of 12 and 6 neurons, Huber loss, Adam), without reporting a score or a split \cite{agarwal2024}.
+
+\textbf{How.} \texttt{MLPRegressor} (scikit-learn, Adam optimiser, squared loss) in a pipeline that standardises the inputs and, through \texttt{TransformedTargetRegressor}, the target; both scalers are fitted on the training folds only. Early stopping is off, because it would set aside a random 10\% of the rows, ignoring the shapes. Grid, tuned by nested cross-validation on the same folds: hidden layers (32), (64, 32) or (128, 64); L2 penalty \texttt{alpha} $10^{-4}$, $10^{-2}$ or 1; learning rate $10^{-3}$ or $10^{-2}$; one random seed.
+
+\textbf{A trap found before the run.} Even without early stopping, \texttt{MLPRegressor} stops when the training loss improves by less than an absolute threshold ($10^{-4}$) for 10 epochs. The squared error of $C_D$ is already about $10^{-4}$, so the first networks for $C_D$ stopped after about 15 epochs with a negative $R^2$ (\texttt{AI\_AUDIT.md}, flaw 28). Standardising the target fixes it: on all folds, without it the network for $C_D$ is no better than the mean (MAE 0.0107, $R^2 = -0.01$), with it MAE 0.0094. The final networks stop after 33 to 72 epochs.
+
+\textbf{Results (validation).} For $C_L$ the network reaches $R^2 = 0.9630 \pm 0.0022$, equal to the voting model (0.9635) and the polynomial (0.9629) within the spread across folds; the search chose the smallest network with the strongest penalty, a sign that a smooth function is enough. For $C_D$ (MAE 0.0094, median relative error 31\%) and $C_L/C_D$ (MAE 5.53) it stays at the level of the polynomial and behind gradient boosting with the absolute loss (0.0070 and 4.74): its squared loss is pulled by the high drag values. The grid search took about 3 hours on our laptop.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{04_model_comparison.png}
+\caption{Selection metric of every model on the validation folds (axes from 0; error bars: standard deviation across folds). Orange: the neural network.}
+\end{figure}
+
+\subsection{Final models and single test evaluation (module 2, Pierre Bireaud)}
+The final model of each target was chosen on the validation folds only, and the choice was written in notebook 05 before its single run. For $C_L$, Pierre chose the \textbf{degree-2 polynomial}: same $R^2$ as the voting model and the network within the spread across folds, best median relative error (7.0\%), 10 to 20 times faster, deterministic, and 55 readable coefficients. For $C_D$ and $C_L/C_D$, \textbf{gradient boosting with the absolute loss}. Each model is refitted on all training rows and scored once on the 305 test shapes (6{,}869 rows). A 95\% interval is computed by resampling the test shapes with replacement, 2{,}000 times, all the angles of a shape together; the difference with the polynomial is resampled on the same shapes.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lllccc}\toprule
+Target & Model & Metric & Validation (5 folds) & Test & 95\% interval (test shapes)\\\midrule
+$C_L$ & polynomial (deg. 2) & $R^2$ & 0.963 & 0.958 & 0.950 -- 0.964\\
+ & & median rel. error & 7.0\% & 7.1\% & 6.8 -- 7.4\%\\\midrule
+$C_D$ & gradient boosting (abs.) & MAE & 0.0070 & 0.0071 & 0.0064 -- 0.0077\\
+ & & median rel. error & 5.6\% & 5.1\% & 4.5 -- 5.6\%\\
+ & & $R^2$ & 0.05 & 0.04 & $-0.01$ -- 0.09\\\midrule
+$C_L/C_D$ & gradient boosting (abs.) & MAE & 4.74 & 4.82 & 4.47 -- 5.16\\
+ & & median rel. error & 12.5\% & 11.4\% & 10.3 -- 12.6\%\\
+ & & $R^2$ & 0.73 & 0.71 & 0.67 -- 0.75\\\bottomrule
+\end{tabular}
+\caption{Final models: validation against test. On the test, the baselines give: linear regression $R^2 = 0.949$ for $C_L$; polynomial MAE 0.0096 for $C_D$ (median 31.6\%) and 5.71 for $C_L/C_D$ (median 20.8\%); predicting the mean, $R^2 \approx 0$.}\label{tab:test}
+\end{table}
+
+\begin{itemize}
+\item \textbf{The test confirms the validation.} Every test score is close to its validation value, and the validation $R^2$ of $C_L$ lies inside the test interval: nothing suggests that the many choices made on the validation folds were tuned to them.
+\item \textbf{The gain over the polynomial is real for $C_D$ and $C_L/C_D$.} Resampled on the same shapes, the difference stays negative: MAE $-0.0029$ to $-0.0021$ for $C_D$, $-1.10$ to $-0.68$ for $C_L/C_D$; median relative error 25 to 28 points lower for $C_D$.
+\item \textbf{The $R^2$ shows the cost.} Gradient boosting has a lower $R^2$ than the polynomial ($C_D$ 0.04 against 0.18, $C_L/C_D$ 0.71 against 0.75). 16\% of the test rows have $C_D > 0.04$, and the model predicts about 0.024 for most of them (figure \ref{fig:test}); the band of $C_L/C_D$ predicted too high is made of these rows (84\% of them have $C_D > 0.04$).
+\end{itemize}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{05_test_pred_vs_true.png}
+\caption{Predicted against simulated values on the test set, final models.}\label{fig:test}
+\end{figure}
+
+\subsection{Comparison with the literature and error analysis (module 1, Clement Adam)}
+\textbf{Literature.} Only one study reports scores on this dataset: Kulkarni \cite{kulkarni2025} predicts $C_L$ only, removes duplicate rows and uses a 75/25 split that is not described as grouped by shape; test $R^2$: 0.9617 for a Kolmogorov-Arnold network, 0.9600 for an MLP, 0.9413 for a linear regression. No study reports $C_D$ or $C_L/C_D$. Our test $R^2$ for $C_L$ (0.958, interval 0.950 to 0.964) is in the same range and his values lie inside our interval, but the rows and the split differ.
+
+\textbf{Effect of the split, measured on the training rows.} With folds drawn at random by row instead of by shape, the polynomial barely changes ($C_L$: $R^2$ 0.9629 against 0.9636), but gradient boosting gains ($C_L$: 0.9604 to 0.9646; $C_D$ median relative error 5.6\% to 4.0\%; $C_L/C_D$ MAE 4.74 to 4.24): a flexible model profits from seeing the other angles and the near-duplicates of a validation shape. With a random split, gradient boosting would even rank above the polynomial for $C_L$, so the split changes the conclusions, not only the scores.
+
+\textbf{Where the errors are} (test set, descriptive, no choice changed afterwards). Errors grow with the angle of attack for all targets (figure \ref{fig:aoa}); our reading, not tested, is that higher angles approach separation. They also grow with camber (median $C_D$ error 0.0008 in the least cambered quarter of the shapes against 0.0019 in the most cambered one); thickness shows no clear trend. The 79 test rows of a $C_D$ spike have a much larger error (MAE 0.033 against 0.0068) but are only 17\% of the 1\% largest $C_D$ errors, and the ten worst shapes have 0 or 1 spike rows each: the largest errors are whole polars with high drag. On the training rows, when one file of a shape gives $C_D > 0.04$ at some angle, another file of the same shape at the same angle gives $C_D < 0.03$ in 64\% of the cases. These high values are mostly not reproducible for identical inputs, which matches the low noise ceiling of $C_D$ ($R^2_{max} \approx 0.32$, section 2): no model of the 9 inputs can predict them, and the absolute loss rightly ignores them. Whether they come from solver failures or from a physical effect sensitive to the solver settings (such as laminar separation at this low Reynolds number) was not checked.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{06_error_by_aoa.png}
+\caption{Absolute error of the final models by angle of attack, test set.}\label{fig:aoa}
+\end{figure}
+
+\section{Conclusion}
+\textbf{What we deliver.} Three fast models, each scored once on 305 shapes never used before: $C_L$ with $R^2 = 0.958$ and a median relative error of 7\% (a degree-2 polynomial, readable and fast); $C_D$ with a median relative error of 5\% (gradient boosting with the absolute loss); $C_L/C_D$ with a median relative error of 11\%. For the business case, a design loop that screens many shapes, these models give the typical lift and drag of a shape in milliseconds instead of a simulation.
+
+\textbf{What they cannot do.} About one row in six has a high drag value that the $C_D$ model does not follow, and most of these values are not reproducible between files of the same shape: the data cannot say whether such a shape really has high drag. A shape selected by the model should still be checked by simulation. The models only cover one Reynolds number ($10^5$) and angles from $-4^\circ$ to $8^\circ$.
+
+\textbf{What we learned.} The way the data are split mattered more than the choice of model: a split by file name would have leaked 421 shapes, and a split by random rows inflates the flexible models and changes their ranking. For $C_D$, the choice of the loss mattered more than the model.
+
+\textbf{Next steps.} Find out whether the high-drag polars are solver failures (for example by rerunning a few of them), add other Reynolds numbers, and predict the whole polar of a shape at once instead of each angle separately.
 
 \section{Team work and use of AI}
-\sloppy\textbf{Modules.} Module 1, data preparation: Clement Adam. Module 2, split and baselines: Pierre Bireaud. Module 3, advanced models: Adrien Corboliou. Details in \texttt{ai\_governance/CONTRIBUTIONS.md}.
+\sloppy\textbf{Modules.} Module 1, data preparation: Clement Adam. Module 2, split and baselines: Pierre Bireaud. Module 3, advanced models and neural network: Adrien Corboliou. Final model choice and test evaluation: Pierre Bireaud. Literature and error analysis: Clement Adam. Details in \texttt{ai\_governance/CONTRIBUTIONS.md}.
 
-\textbf{AI use.} We used Claude (Anthropic) to draft code, notebook text and this report. Each module owner made the methodological decisions (grouping threshold, cleaning rule, noise estimates, split, baselines, input analysis, grids, losses, models) and wrote their justification; the group chose the selection metric; the prompts are in \texttt{PROMPT\_LOG.md}. Every figure in this report comes from the notebooks run on our own setup. We reviewed the AI outputs and recorded the mistakes we caught in \texttt{AI\_AUDIT.md}: among them a split by file name that would have leaked 421 shapes, a comparison of an RMSE with a median, a claim about ``extreme values above 500'' that was a single faulty simulation, a mutual-information estimate biased by duplicate rows, and, in week 3, grid edges and a hyperparameter with no effect, a polynomial tuned on a metric its loss does not target, early stopping silently active on a split that ignores the shapes, and technical claims that no cell supported (27 entries in total).
+\textbf{AI use.} We used Claude (Anthropic) to draft code, notebook text and this report. Each module owner made the methodological decisions (grouping threshold, cleaning rule, noise estimates, split, baselines, input analysis, grids, losses, models, final models and test protocol, comparison with the literature) and wrote their justification; the group chose the selection metric; the prompts are in \texttt{PROMPT\_LOG.md}. Every figure in this report comes from the notebooks run on our own setup. We reviewed the AI outputs and recorded the mistakes we caught in \texttt{AI\_AUDIT.md}: among them a split by file name that would have leaked 421 shapes, a comparison of an RMSE with a median, a claim about ``extreme values above 500'' that was a single faulty simulation, a mutual-information estimate biased by duplicate rows, and, in week 3, grid edges and a hyperparameter with no effect, a polynomial tuned on a metric its loss does not target, early stopping silently active on a split that ignores the shapes, technical claims that no cell supported, and, in week 4, a network that stopped training after 15 epochs because of an absolute stopping threshold (28 entries in total). To check that the test code ran, the assistant executed it once on its own copy of the data; no test score was shown to the group before the final models were fixed.
 
-\textbf{Reproducibility.} Python 3.13.9 and pinned versions in \texttt{requirements.txt}; run the notebooks in the order \texttt{01}, \texttt{02}, \texttt{02b}, \texttt{03} (all paths are relative; \texttt{02b} takes about one hour, \texttt{03} about 45 minutes).
+\textbf{Reproducibility.} Python 3.13.9 and pinned versions in \texttt{requirements.txt}; run the notebooks in the order \texttt{01}, \texttt{02}, \texttt{02b}, \texttt{03}, \texttt{04}, \texttt{05}, \texttt{06} (all paths are relative; on our laptop \texttt{02b} takes about one hour, \texttt{03} about 45 minutes, \texttt{04} about 3 hours, the others a few minutes).
+
+\begin{thebibliography}{9}\small
+\bibitem{agarwal2024} K. Agarwal et al., A Comprehensive Dataset of the Aerodynamic and Geometric Coefficients of Airfoils in the Public Domain, \emph{Data} 9(5), 64, 2024. \url{https://doi.org/10.3390/data9050064}
+\bibitem{hornik1989} K. Hornik, M. Stinchcombe, H. White, Multilayer feedforward networks are universal approximators, \emph{Neural Networks} 2(5), 359--366, 1989.
+\bibitem{hornik1991} K. Hornik, Approximation capabilities of multilayer feedforward networks, \emph{Neural Networks} 4(2), 251--257, 1991.
+\bibitem{kulkarni2025} S. Kulkarni, Explainable Machine Learning: An Illustration of Kolmogorov-Arnold Network Model for Airfoil Lift Prediction, arXiv:2501.17896, 2025.
+\end{thebibliography}
 \end{document}

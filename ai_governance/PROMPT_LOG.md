@@ -386,3 +386,68 @@ Kept for transparency; they are smaller steps of the same work.
 
 - **What came back:** the second version of notebook 03 (early stopping off, every grid edge flagged, sections 5b to 5d, section 6 rewritten). The alpha of the voting was not tuned, to keep the exact scope of option B. Main new results: the absolute loss is worse on the CD-spike rows and much better on the others; the geometric descriptors bring a small, not conclusive gain on CL/CD only, which corrects the claim of the first version.
 - **What we kept, changed or rejected, and why:** kept. Correction to Adrien's own justification in prompt 12: a random forest also accepts the absolute criterion; the reason to prefer gradient boosting is speed and score, now measured in sections 5b and 4.
+
+# Week 4 - Algorithm outside the course, final model and report
+
+### Prompt 16 - Neural network (algorithm outside the course)
+
+- **Member:** Adrien Corboliou
+- **Module:** 3 - Advanced models
+- **Tool and date:** Claude (Anthropic), 08/12/2026.
+- **Goal:** add one algorithm outside the scope of the course, justified by a scientific reference, and compare it with the previous models on the same folds.
+- **How the prompt was built:** the assistant first checked the literature on this dataset: the dataset paper (Agarwal et al., 2024) gives a feed-forward network as its baseline with no score and no split; Kulkarni (2025) reports test R² for CL only (KAN 0.9617, MLP 0.9600) with a 75/25 split not described as grouped by shape. It then listed the decisions to make (tool, scaling, loss against the MAE, early stopping, grid, references). Adrien answered:
+
+  ```
+  Décision : utiliser `MLPRegressor` de scikit-learn intégré dans un `Pipeline` avec un `StandardScaler` ajusté uniquement sur les plis d'entraînement internes de la validation imbriquée ; conserver l'évaluation sur les trois cibles en documentant le compromis de la perte quadratique interne de `MLPRegressor` face à la sélection en MAE sur $C_D$ et $C_L/C_D$ ; fixer explicitement `early_stopping=False` ; explorer une grille compacte sur les mêmes plis groupés par forme (`hidden_layer_sizes` : `[(32,), (64, 32), (128, 64)]`, `alpha` : `[1e-4, 1e-2, 1.0]`, `learning_rate_init` : `[1e-3, 1e-2]`, `max_iter=1000`), le tout appuyé par les références Hornik (1991), Agarwal et al. (2024) et Kulkarni (2025),
+  parce que `MLPRegressor` assure une intégration directe et légère dans le protocole de validation imbriquée existant sans introduire de dépendance lourde comme PyTorch, tout en garantissant l'absence de fuite de données grâce au `StandardScaler` encapsulé dans le pipeline. Désactiver l'arrêt précoce (`early_stopping=False`) est indispensable car le split interne aléatoire de scikit-learn casserait le groupement par profil aérodynamique (fuite de données similaire à la faille 26 du gradient boosting), tandis que conserver les trois cibles en documentant le décalage perte quadratique / MAE permet une comparaison rigoureuse avec les modèles précédents et la littérature (Kulkarni) dans un temps de calcul maîtrisé.
+  ```
+
+  While coding this decision, the assistant found that the networks for CD stopped after about 15 epochs with a negative R² (flaw 28), showed a one-fold test (default against a standardised target) and proposed three options: A standardise the target, B lower `tol`, C keep the decision and document the failure. Adrien answered:
+
+  ```
+  Décision : retenir l'option A (`TransformedTargetRegressor` avec `StandardScaler` ajusté uniquement sur les plis d'entraînement pour standardiser la cible $y$), sur la grille compacte de 18 configurations en validation imbriquée sur les trois cibles, tout en précisant que l'entraînement repose sur une seule graine aléatoire (`random_state=42`) et que le réseau risque de rester en retrait du gradient boosting sur $C_D$ en raison de sa perte quadratique face à la sélection en MAE,
+  parce que mettre à l'échelle la sortie du réseau comme ses entrées corrige l'effet d'échelle sur $C_D$ et améliore $C_L$ sans fuite de données, pour une légère baisse sur $C_L/C_D$ et un temps d'exécution maîtrisé (environ 30 à 60 minutes), tout en restant clair à défendre à l'oral et en documentant honnêtement les limites liées à la graine unique et à la perte quadratique.
+  ```
+
+- **What came back:** notebook 04 (nested grid search of the network on the three targets, number of epochs of the final networks, control without the target scaling, comparison with all previous models). Run on our setup in about 3 hours. Main results (validation): CL R² 0.9630, equal to the voting model and the polynomial within the spread across folds; CD MAE 0.0094 and CL/CD MAE 5.53, at the level of the polynomial and behind gradient boosting.
+- **What we kept, changed or rejected, and why:** kept. The control shows that the target scaling is needed for CD (without it the network is no better than the mean) but slightly worse for CL/CD; it is kept for all targets to keep one protocol, and this is written in the notebook. A first version of the interpretation was not written before the run, to avoid flaw 19 again.
+
+### Prompt 17 - Final models and single evaluation on the test set
+
+- **Member:** Pierre Bireaud
+- **Module:** 2 - Evaluation protocol and baselines
+- **Tool and date:** Claude (Anthropic), 08/12/2026. Typed by Adrien Corboliou; the decision is Pierre's.
+- **Goal:** choose the final model per target and evaluate it once on the test set.
+- **How the prompt was built:** the assistant listed the decisions to make: the final model per target on validation only, the test procedure (refit on the whole training set, one evaluation, no change afterwards), the comparisons (baselines, validation/test gap) and, as an option, a bootstrap interval by shape. Pierre answered:
+
+  ```
+  Décision (Pierre) : choisir le modèle final par cible uniquement sur la validation (le vote ou le polynôme de degré 2 pour $C_L$ selon le compromis performance/simplicité une fois le réseau évalué, et le gradient boosting en perte absolue pour $C_D$ et $C_L/C_D$), réentraîner chaque modèle retenu sur l'ensemble du train pour une évaluation unique sur le jeu de test selon les 4 métriques (en actant avant exécution qu'aucun choix ne sera modifié après consultation du test), comparer les scores de validation et de test face aux baselines (moyenne, régression linéaire, polynôme), et calculer un intervalle de confiance à 95 % par bootstrap groupé par profil d'airfoil sur le test,
+  parce que figer la sélection en validation et poser l'interdiction d'ajuster a posteriori protège l'évaluation finale contre tout biais d'optimisation, tandis que la comparaison aux baselines, l'écart validation/test et le bootstrap par profils garantissent une lecture honnête de la généralisation tout en respectant la structure groupée des données à l'oral comme à l'écrit.
+  ```
+
+- **What came back:** notebook 05 (pre-registration written before the run, final models built from the parameter files of notebooks 03 and 04, single test evaluation with the baselines, validation/test table, bootstrap of 2,000 resamples of the test shapes with the paired difference against the polynomial, test predictions saved for notebook 06). The CL model was left as a variable (`CL_FINAL`) for Pierre to set once notebook 04 had run. The assistant ran the code once on its own copy of the data to check that it worked; no test score was given to the group before Pierre's choice below.
+- **Pierre's choice for CL**, made on the validation scores of notebook 04 only:
+
+  ```
+  Décision : `CL_FINAL = polynomial_deg2` parce que son $R^2$ en validation ($0{,}9629 \pm 0{,}0019$) est statistiquement indiscernable de ceux du vote et du MLP (l'écart de $0{,}0006$ étant largement inférieur à l'écart-type entre plis) tout en offrant la meilleure erreur relative médiane ($7{,}0\ \%$), une exécution dix à vingt fois plus rapide ($4\ \text{ms}$), un entraînement déterministe et une interprétabilité directe grâce à ses $55$ coefficients.
+  ```
+
+- **What we kept, changed or rejected, and why:** kept. Test scores close to validation (CL R² 0.958, CD MAE 0.0071, CL/CD MAE 4.82); no choice was changed after the test. The notebook was run a second time only to save its outputs together with the interpretation text; the models are deterministic and the scores identical.
+
+### Prompt 18 - Comparison with the state of the art and error analysis
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 08/12/2026. Typed by Adrien Corboliou; the decision is Clement's.
+- **Goal:** compare our results with the literature on this dataset and analyse the errors of the final models.
+- **How the prompt was built:** the assistant gave what the two papers on this dataset report (Agarwal et al. 2024: a baseline network with no score; Kulkarni 2025: CL only, test R² 0.9617 for KAN with a 75/25 split not described as grouped by shape) and proposed two options for the comparison (compare the figures with this caveat, or measure the effect of the split on the training rows) and a descriptive error analysis on the test set. Clement answered:
+
+  ```
+  Décision (Clément) :
+  * état de l'art : comparer nos résultats sur $C_L$ à Kulkarni (2025, $R^2 = 0,9617$ en découpage 75/25) en démontrant expérimentalement l'effet du biais de fuite — c'est-à-dire comparer, uniquement sur le train, un découpage aléatoire par ligne face à une validation groupée par profil pour quantifier le gonflement artificiel du $R^2$ sans toucher au jeu de test — et indiquer explicitement l'absence de référence publiée sur ce jeu de données pour $C_D$ et $C_L/C_D$ ;
+  * analyse d'erreurs : mener une analyse purement descriptive sur le jeu de test (sans modifier aucun choix a posteriori) en étudiant la distribution des erreurs selon l'incidence (`aoa`), les paramètres géométriques (épaisseur, cambrure) et en inspectant les profils les plus mal prédits pour vérifier s'ils correspondent aux simulations aberrantes,
+  parce que quantifier sur le train l'écart entre un split aléatoire et un split groupé transforme une limite méthodologique de Kulkarni en preuve rigoureuse de la solidité de notre protocole sans contaminer le test, tandis que l'honnêteté sur l'absence de benchmarks pour $C_D$ et $C_L/C_D$ et une analyse descriptive ciblée permettent de relier physiquement les erreurs résiduelles du modèle aux régimes aérodynamiques et aux simulations bruitées.
+  ```
+
+- **What came back:** notebook 06 (random-row folds against shape-grouped folds on the training rows for the polynomial and gradient boosting, our test R² next to Kulkarni's, error by angle and by thickness and camber quartiles, CD-spike rows among the largest errors, the 10 worst shapes). After the first run, the worst shapes turned out to have almost no spike rows; the assistant added one descriptive check on the training rows only (are high CD values reproducible across files of the same shape and angle?) to answer the question of Clement's decision.
+- **What we kept, changed or rejected, and why:** kept. A random split inflates the scores of gradient boosting but not of the polynomial; the largest errors come from high-drag values that are mostly not reproducible for identical inputs (64% of the cases).

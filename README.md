@@ -20,7 +20,7 @@ ai_governance/       CONTRIBUTIONS.md, PROMPT_LOG.md, AI_AUDIT.md
 
 1. Open the project folder in VS Code (File > Open Folder). Install the Python and Jupyter extensions if VS Code asks.
 2. Open a notebook and choose the Anaconda Python as kernel (top right: Select Kernel > Python Environments > base).
-3. Run the notebooks in order with "Run All": `01` (data preparation, about 10 minutes), `02` (split and baselines, a few minutes), `02b` (grid search of the baselines, about 1 hour) and `03` (ensemble models, about 45 minutes). Notebook 01 writes the clean data, notebook 02 writes the split that every model uses, and 03 reads the results of 02b. Times measured on our laptop with scikit-learn 1.7.2.
+3. Run the notebooks in order with "Run All": `01` (data preparation, about 10 minutes), `02` (split and baselines, a few minutes), `02b` (grid search of the baselines, about 1 hour), `03` (ensemble models, about 45 minutes), `04` (neural network, about 3 hours), `05` (final models and single test evaluation, about 1 minute) and `06` (comparison with the literature and error analysis, about 1 minute). Notebook 01 writes the clean data, notebook 02 writes the split that every model uses, 03 and 04 read the results of the previous notebooks, 05 uses the parameters chosen in 03 and 04, and 06 reads the test predictions of 05. Times measured on our laptop with scikit-learn 1.7.2.
 
 Jupyter in Anaconda Prompt (`jupyter notebook`) works the same way.
 
@@ -43,6 +43,16 @@ They must match `requirements.txt` (in particular scikit-learn 1.7.2, which fixe
 - 20% of the shapes form the test set, scored once at the end of the project. The rest uses 5-fold `GroupKFold`; the fold of each row is saved in `data/processed/splits.csv`.
 - Scaling and polynomial features are fitted inside a pipeline, on the training folds only; the tree depth is chosen by nested cross-validation.
 - The noise between duplicate simulations gives the best reachable score: R² about 0.97 for CL and 0.32 for CD (RMS estimate).
+
+## Final results (test set, 305 shapes never used before)
+
+| Target | Final model | Test score | 95% interval (bootstrap by shape) |
+|---|---|---|---|
+| CL | polynomial of degree 2 | R² 0.958, median relative error 7.1% | R² 0.950 to 0.964 |
+| CD | gradient boosting, absolute loss | MAE 0.0071, median relative error 5.1% | MAE 0.0064 to 0.0077 |
+| CL/CD | gradient boosting, absolute loss | MAE 4.82, median relative error 11.4% | MAE 4.47 to 5.16 |
+
+The final models were chosen on the validation folds and scored once on the test set (notebook 05). Details, limits and the comparison with the literature are in the report.
 
 ## Use of AI
 
