@@ -334,3 +334,23 @@ Kept for transparency; they are smaller steps of the same work.
 
 - **What came back:** notebook `03_advanced_models.ipynb`, which replaces the v0.1 draft (computed on the data before the corrections): gradient boosting (`HistGradientBoostingRegressor`, the faster of the two options; `GradientBoostingRegressor` is about 20 times slower with the absolute loss, and the number of trees is its parameter `max_iter`), a random forest on CL and a voting model, all with `nested_grid_search()`; a comparison table and figure with all baselines; a cost table (prediction time, model size, interpretability). In the voting model the polynomial was fixed beforehand (degree 2, Ridge alpha = 1) and only the boosting part is tuned, so that no hyperparameter is chosen outside the nested loop.
 - **What we kept, changed or rejected, and why:** kept. Main result: gradient boosting with the absolute loss is the best model for CD and CL/CD; for CL no ensemble beats the polynomial. Open point: the number of trees chosen is always 300, the largest value of the grid.
+
+### Prompt 13 - Feature selection and finer filtering
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 08/12/2026. Typed by Adrien Corboliou, with Clement present; the decisions are Clement's.
+- **Goal:** decide whether to select inputs and whether to filter more faulty simulations, with the week 3 model and metric.
+- **How the prompt was built:** the assistant reran the selection test with the gradient boosting chosen for CD (absolute loss) and the MAE: with `SelectKBest` and the mutual information, the angle of attack is dropped (duplicate bias) and the median relative error rises from 5.7% to about 18%; with the F score, removing inputs also loses accuracy. It recalled the effect of the CD-spike filter on the noise ceiling (0.33 to 0.35 or 0.40) and its cost (rerunning everything, more than 6.5 hours). Clement answered:
+
+  ```
+  Décision (Clément) :
+
+  * sélection : A (la documenter comme non utile en ajoutant une section au notebook 01 avec ce tableau et l'explication du piège des doublons sur l'information mutuelle) ;
+  * filtrage : C (ne pas filtrer davantage et le présenter comme une limite et une piste d'amélioration dans le rapport),
+
+  parce que conserver les 9 variables d'entrée donne systématiquement la meilleure performance (MAE à 0,0070 et erreur médiane à 5,7 %) et que `SelectKBest` avec information mutuelle dégrade fortement le modèle en écartant l'incidence (`aoa`) à cause du biais des doublons. Concernant le filtrage, la perte absolue absorbant déjà l'essentiel de l'impact des simulations aberrantes sur la MAE, le gain attendu d'un retrait supplémentaire est négligeable au regard du coût prohibitif d'une relance complète (plus de 6 h 30 de calcul incluant la recherche en grille de Pierre et la mise à jour de tous les résultats du rapport).
+  ```
+
+- **What came back:** section 7b of notebook 01: the selection table (MI and F, k = 5, 7, 9, inside the pipeline, validation folds only), the inputs dropped by the MI selection, and the explanation.
+- **What we kept, changed or rejected, and why:** kept; the finer filter is reported as a limit in the report.
