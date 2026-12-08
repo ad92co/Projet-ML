@@ -370,3 +370,19 @@ Kept for transparency; they are smaller steps of the same work.
 
 - **What came back:** the second version of notebook 02b (new grids, edges flagged in the output, two control trees on CD, metric derived from `SELECTION_SCORING`, axes from 0, section 4 rewritten). Main new result: on CD, neither the absolute criterion alone (MAE about 0.0116) nor the tuning alone (about 0.0096) explains the gain; only their combination reaches about 0.0077.
 - **What we kept, changed or rejected, and why:** kept. The smallest leaves for CL and CL/CD (20 rows) are now on the lower edge; this is reported as a limit.
+
+### Prompt 15 - Audit of the ensemble models and second run
+
+- **Member:** Adrien Corboliou
+- **Module:** 3 - Advanced models
+- **Tool and date:** Claude (Anthropic), 08/12/2026.
+- **Goal:** fix notebook 03 after Adrien's audit (flaws 24 to 27), and rerun it with the new results of notebook 02b.
+- **How the prompt was built:** the assistant checked the audit point by point, separated the AI's flaws from three sentences of Adrien's own decision (prompt 12: "the only ensemble model supporting the absolute loss natively" is false as written, since a random forest accepts `criterion="absolute_error"`; "no loss of performance" and "overfitting contained" were not measured), and proposed three levels of fix: A minimal, B with evidence cells, C with the alpha of the voting tuned in the nested loop. Adrien answered:
+
+  ```
+  Décision (Adrien) : option B (avec réglage rapide de l'alpha du voting si le temps le permet, mais en priorisant le périmètre exact de B) ;
+  parce que le notebook 03 devant impérativement être relancé (45 min) pour intégrer les nouveaux résultats de Pierre, ajouter les preuves expérimentales de l'option B ne coûte que 15 minutes supplémentaires (1 h au total) et apporte une rigueur scientifique décisive. Concrètement, le chronométrage comparatif, la cellule de vérification sur les descripteurs géométriques et l'analyse ciblée de l'erreur sur les lignes aberrantes permettent de démontrer objectivement nos choix méthodologiques (vitesse, rejet des descripteurs, robustesse de la perte absolue) au lieu de les laisser au stade d'hypothèses dans le rapport.
+  ```
+
+- **What came back:** the second version of notebook 03 (early stopping off, every grid edge flagged, sections 5b to 5d, section 6 rewritten). The alpha of the voting was not tuned, to keep the exact scope of option B. Main new results: the absolute loss is worse on the CD-spike rows and much better on the others; the geometric descriptors bring a small, not conclusive gain on CL/CD only, which corrects the claim of the first version.
+- **What we kept, changed or rejected, and why:** kept. Correction to Adrien's own justification in prompt 12: a random forest also accepts the absolute criterion; the reason to prefer gradient boosting is speed and score, now measured in sections 5b and 4.

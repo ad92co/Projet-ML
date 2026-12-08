@@ -206,3 +206,35 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** by the AI assistant, in its own test run, after the notebook had already been started on our setup; that run was stopped and restarted with the fixed file.
 - **Found by:** the AI assistant (08/12/2026).
 - **Fix:** the comparison cell restored; the notebook is checked end to end before each run on our setup.
+
+## Flaw 24 - Technical claims of notebook 03 that no cell supported
+
+- **Stage:** notebook `03_advanced_models.ipynb` (first version) and the assistant's explanations before Adrien's decision
+- **AI output and check:** "`GradientBoostingRegressor` is about 20 times slower with the absolute loss" (never measured; Adrien measured about 12 times); "the geometric descriptors brought no gain in the exploration" (the exploration was in the conversation, not in any notebook); "a forest with the absolute criterion would be too slow" (not measured); "the polynomial pulls the prediction towards the aberrant values" and "the gradient boosting ignores the aberrant simulations" (hypotheses presented as facts); prediction times measured once without warm-up (the voting model appeared faster than its own boosting part); 45 minutes of tuning compared with 5.5 hours of notebook 02b, which used grids of a different size.
+- **How it was found:** Adrien Corboliou looked for the cell proving every technical claim and explanation (review method suggested by the assistant, without pointing to the sentences).
+- **Found by:** Adrien Corboliou (08/12/2026).
+- **Fix:** new sections 5b (timing of the two implementations: about 8 times on our setup), 5c (geometric descriptors: almost no change for CL and CD, a small and not conclusive gain for CL/CD, so "no gain" was too strong) and 5d (error on the CD-spike rows against the other rows: the absolute loss is worse on the spike rows and much better on the others, which supports the explanation; the voting result is explained as an average only). Prediction times measured as a median of 20 calls after a warm-up.
+
+## Flaw 25 - Choices made outside the nested loop presented as protected
+
+- **Stage:** notebook 03 and prompt 12 of this log (text written by the AI assistant)
+- **AI output:** "no hyperparameter is chosen outside the nested loop", and the polynomial of the voting model "fixed beforehand (alpha = 1, since notebook 02b showed that alpha barely changes the scores)". Notebook 02b chose 31.6, 316 and 0.001, never 1; and the loss per target, the families of models, the grids and the inputs were chosen after looking at results on the same validation folds.
+- **How it was found:** Adrien Corboliou listed every value fixed outside the grid and where it came from.
+- **Found by:** Adrien Corboliou (08/12/2026).
+- **Fix:** the notebook now says what the nesting protects (the grid values) and what it does not (the earlier choices), that the scores may be slightly optimistic, and that the test set is the real control; `alpha = 1` is described as a fixed, untuned choice.
+
+## Flaw 26 - Early stopping active without being stated, on a split that ignores the shapes
+
+- **Stage:** notebook 03 (code written by the AI assistant)
+- **AI output:** `HistGradientBoostingRegressor` was used with its default `early_stopping="auto"`, which switches on above 10,000 rows and sets aside 10% of the training rows drawn at random, ignoring the grouping by shape. It never stopped before 300 trees, but those rows were not used for training, and the split broke the project's grouping rule.
+- **How it was found:** Adrien Corboliou read the default parameters of the model in the scikit-learn documentation and checked the number of trees actually fitted.
+- **Found by:** Adrien Corboliou (08/12/2026).
+- **Fix:** `early_stopping=False` everywhere, and the defaults that matter (`l2_regularization=0`, `max_leaf_nodes=31`) written in the notebook.
+
+## Flaw 27 - Grid edges partly reported and a noise ceiling computed with the test rows
+
+- **Stage:** notebook 03, section 6 (text written by the AI assistant)
+- **AI output:** only "300 trees" was reported as an edge, although with two values per parameter every choice is on an edge (learning rate 0.03 for CD and 0.1 elsewhere; leaves of 5 rows for the forest in every fold); and CL was said to be "close to the noise ceiling (0.97)" from notebook 01, computed on all rows including the test set.
+- **How it was found:** Adrien Corboliou compared the chosen values with the grids and traced where the ceiling came from.
+- **Found by:** Adrien Corboliou (08/12/2026).
+- **Fix:** the output flags every edge, the text explains that two-value grids put every choice on an edge, and the ceiling now comes from notebook 02 (training rows only, about 0.970).
