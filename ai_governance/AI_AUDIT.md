@@ -334,3 +334,59 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** Pierre Bireaud compared the printed models with `results/ensemble_final_params.json`.
 - **Found by:** Pierre Bireaud, using a second AI assistant as an independent reviewer (10/12/2026).
 - **Fix:** the text of section 1 names them (option A: no change to the code).
+
+## Flaw 40 - Errors said to grow with the angle, in absolute terms only
+
+- **Stage:** notebook 06, section 4, and the report (text written by the AI assistant)
+- **AI output:** "errors grow with the angle of attack… CD and CL/CD follow the same trend; higher angles approach separation, which is harder to predict". The absolute error follows the size of the target; in relative terms the error of CL and CL/CD falls with the angle and that of CD stays between 4% and 6%.
+- **How it was found:** Clement Adam computed the relative error by angle from `results/test_predictions.csv`.
+- **Found by:** Clement Adam, using a second AI assistant as an independent reviewer; recomputed by the project's AI assistant with the project's rule (|CL| > 0.05): CL about 11% at -4° to 5% at 8°, CL/CD about 18% to 7.5% (the audit's starting values, 14.7% and 23.1%, were not reproduced) (10/12/2026).
+- **Fix:** both absolute and relative trends are given (option A: relative values labelled as recomputed outside the notebook); "harder to predict" is removed.
+
+## Flaw 41 - "Not isolated spikes" without the base rate
+
+- **Stage:** notebook 06, section 4, and the report (text written by the AI assistant)
+- **AI output:** spike rows are "only 17% of the 1% largest CD errors", read as evidence that the largest errors are not spikes. Spike rows are 1.15% of the test rows, so 17% is about 15 times their share, and the share depends on the factor of the rule (0% with 5, 39% with 2, 57% with 1.5).
+- **How it was found:** Clement Adam compared with the base rate and varied the factor.
+- **Found by:** Clement Adam, using a second AI assistant as an independent reviewer; checked by the project's AI assistant (the 69 largest errors fall on 58 shapes, not 65 as in the audit) (10/12/2026).
+- **Fix:** the text gives the base rate and the sensitivity to the factor, and draws no firm conclusion.
+
+## Flaw 42 - Comparison with Kulkarni through our interval
+
+- **Stage:** notebook 06, section 4, and the report (text written by the AI assistant)
+- **AI output:** "his MLP and KAN lie inside our interval"; "with a random split, our models score in the same range". Our interval measures the variability of our test shapes, not his; his rows (30,439 after removing duplicates) and split differ; "same range" was not defined.
+- **How it was found:** Clement Adam compared with the paper and with flaw 36.
+- **Found by:** Clement Adam, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** the interval argument is removed; both row removals are given; our random-split scores are given with their numbers. Reserve not checked by the project's assistant: the audit notes that Kulkarni's table is titled "accuracy" and only the KAN R² is named as such in the text.
+
+## Flaw 43 - Size of the split effect not given
+
+- **Stage:** notebook 06, section 4, the report and the slides (text written by the AI assistant)
+- **AI output:** "the split changes the conclusions, not only the scores". For CL the inflation is +0.0007 for the polynomial and +0.0042 for gradient boosting, and the change of rank is 0.001, below the spread across folds (about 0.003); the mechanism (other angles, near-duplicate files) was not measured.
+- **How it was found:** Clement Adam reran the random split with 5 seeds and a split by file (not reproduced by the project's assistant).
+- **Found by:** Clement Adam, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** the size is given; the ranking change is called very small; the mechanism is a hypothesis.
+
+## Flaw 44 - A post-hoc check written as proof
+
+- **Stage:** notebook 06, section 3 and 4, the report and the slides (text written by the AI assistant)
+- **AI output:** "no model of the 9 inputs can predict them, and the absolute loss rightly ignores them". The check was added after the first run (prompt 18) without saying so in the notebook; its thresholds were set while looking at the test figure; 36% of the cases are not shown to be irreproducible, and the share depends on the threshold 0.03 (21% with 0.02, 74% with 0.035).
+- **How it was found:** Clement Adam read prompt 18 and varied the threshold.
+- **Found by:** Clement Adam, using a second AI assistant as an independent reviewer; thresholds checked by the project's AI assistant (10/12/2026).
+- **Fix:** the check is labelled as added after the test, its sensitivity is given, and the conclusion is written as a hypothesis.
+
+## Flaw 45 - "No clear trend" for thickness
+
+- **Stage:** notebook 06, section 4, and the report (text written by the AI assistant)
+- **AI output:** "thickness shows no clear trend". The thinnest quarter has the largest CD error (0.0014 against 0.0009 to 0.0011) and CL/CD shows a U shape.
+- **How it was found:** Clement Adam read the quartile table of the notebook.
+- **Found by:** Clement Adam, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** the pattern is described; the text says that thickness and camber are not controlled for each other.
+
+## Flaw 46 - Minor details of notebook 06
+
+- **Stage:** notebook 06 (text written by the AI assistant)
+- **AI output:** quartiles described as "of the test shapes" while computed on the rows; noise ceiling of CD "about 0.33" without saying it is the value on the training rows (0.32 on all data in the report).
+- **How it was found:** Clement Adam read the code and compared with the report.
+- **Found by:** Clement Adam, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** both are stated precisely.

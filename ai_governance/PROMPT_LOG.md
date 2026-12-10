@@ -482,3 +482,18 @@ Kept for transparency; they are smaller steps of the same work.
 
 - **What came back:** notebook 05 text corrected (number of runs, no "inside the interval" argument, both sides of the comparison with the polynomial, no figure that no cell computes, default parameters named); same corrections in the report, the slides, the README and the comprehension sheets. No rerun.
 - **What we kept, changed or rejected, and why:** kept all five findings; the audit's gap of +1.4% for the CD model was corrected to +0.7%.
+
+### Prompt 21 - Audit of the literature comparison and error analysis (notebook 06)
+
+- **Member:** Clement Adam
+- **Module:** 1 - Data preparation
+- **Tool and date:** Claude (Anthropic), 10/12/2026. Typed by Adrien Corboliou; the decision is Clement's. The audit itself was made with a second AI assistant used as an independent reviewer, following the method given by the project's assistant.
+- **Goal:** find the AI's mistakes in notebook 06 and decide how to fix them.
+- **How the prompt was built:** the project's assistant recomputed the main findings from the files of the group's setup (flaws 40 to 46; two figures of the audit corrected, two runs not reproduced) and proposed two fixes: A text only, B the same plus a cell computing the relative errors and the sensitivities. The decision was:
+
+  ```
+  Pareil pour clément décision A
+  ```
+
+- **What came back:** notebook 06 text corrected; same corrections in the report, the slides and the comprehension sheets. No rerun.
+- **What we kept, changed or rejected, and why:** kept the seven findings; values not computed in a cell are labelled as recomputed outside the notebook.
