@@ -52,7 +52,7 @@ They must match `requirements.txt` (in particular scikit-learn 1.7.2, which fixe
 | CD | gradient boosting, absolute loss | MAE 0.0071, median relative error 5.1% | MAE 0.0064 to 0.0077 |
 | CL/CD | gradient boosting, absolute loss | MAE 4.82, median relative error 11.4% | MAE 4.47 to 5.16 |
 
-The final models were chosen on the validation folds and scored once on the test set (notebook 05). Details, limits and the comparison with the literature are in the report.
+The final models were chosen on the validation folds and evaluated on the test set with these fixed choices (notebook 05; the evaluation was run three times with identical scores, see flaw 35). Details, limits and the comparison with the literature are in the report.
 
 ## Use of AI
 

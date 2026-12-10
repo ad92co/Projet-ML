@@ -294,3 +294,43 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** Adrien Corboliou checked the hypotheses of the cited theorems against the activation used.
 - **Found by:** Adrien Corboliou, using a second AI assistant as an independent reviewer; reference checked by the project's AI assistant (10/12/2026).
 - **Fix:** Leshno, Lin, Pinkus and Schocken (1993), Neural Networks 6(6), 861-867: a network with a non-polynomial activation (ReLU included) can approximate any continuous function; Hornik kept as the earlier result for bounded activations.
+
+## Flaw 35 - "Run once" while the test was run three times
+
+- **Stage:** notebook 05 pre-registration and the report (text written by the AI assistant)
+- **AI output:** "This notebook is run once" and, in the report, "its single run". The test code was run by the assistant on its own copy of the data to check it, then by Pierre, then once more to save the outputs with the interpretation; the first commit holding notebook 05 (22:51 on 08/12) is after the test, so git does not prove that the pre-registration came first.
+- **How it was found:** Pierre Bireaud crossed the prompt log (prompt 17), the file times and the git history.
+- **Found by:** Pierre Bireaud, using a second AI assistant as an independent reviewer; checked by the project's AI assistant (10/12/2026).
+- **Fix:** the notebook and the report give the real number of runs (same fixed choices, identical scores) and say that the pre-registration was not committed before the run. Next time, commit the pre-registration before running the test.
+
+## Flaw 36 - Validation and test compared with the wrong interval
+
+- **Stage:** notebook 05, section 5, and the report (text written by the AI assistant)
+- **AI output:** "the validation value lies inside the interval… nothing suggests that the choices were tuned". The bootstrap interval measures the uncertainty due to the test shapes (width 0.015 in R² for CL, eight times the spread across folds), not whether the validation was optimistic; no threshold had been fixed before the run.
+- **How it was found:** Pierre Bireaud compared the width of the interval with the spread across folds, and compared the validation/test gap of the final models with the gap of the untuned baselines.
+- **Found by:** Pierre Bireaud, using a second AI assistant as an independent reviewer; checked by the project's AI assistant (10/12/2026). One figure of the audit was corrected in the check: the MAE gap of the final CD model is +0.7%, not +1.4%.
+- **Fix:** the argument is removed; the text says that the untuned baselines also score slightly worse on the test, with a value from the notebook output, and that no threshold was fixed (option A: text only).
+
+## Flaw 37 - Figures in the text that no cell computes
+
+- **Stage:** notebook 05, section 5, the report and the slides (text written by the AI assistant)
+- **AI output:** "84% of them have a CD above 0.04" for the band of CL/CD, and "the model predicts about 0.024 for most of them". Both were computed outside the notebooks; with another definition of the band the share is 82% (621 rows), and only 52% of the predictions for high-CD rows lie between 0.02 and 0.03.
+- **How it was found:** Pierre Bireaud recomputed them from `results/test_predictions.csv`.
+- **Found by:** Pierre Bireaud, using a second AI assistant as an independent reviewer; checked by the project's AI assistant (10/12/2026).
+- **Fix:** the figures are removed from the notebook; where a count remains in the report it is labelled as counted from `results/test_predictions.csv`.
+
+## Flaw 38 - The gain over the polynomial given on one side only
+
+- **Stage:** notebook 05, section 5, and the report (text written by the AI assistant)
+- **AI output:** "the gain over the polynomial is real" from the MAE and the median relative error only. For R², the paired difference is negative and its interval excludes 0 (CD -0.18 to -0.11, CL/CD -0.058 to -0.020).
+- **How it was found:** Pierre Bireaud read every interval of `results/test_scores.csv`.
+- **Found by:** Pierre Bireaud, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** both sides are given with their intervals.
+
+## Flaw 39 - Parameters hidden in the printed models (minor)
+
+- **Stage:** notebook 05, section 1 (code written by the AI assistant)
+- **AI output:** the printed model for CL/CD does not show the learning rate 0.1 and the leaves of 20 rows, because they equal the scikit-learn defaults.
+- **How it was found:** Pierre Bireaud compared the printed models with `results/ensemble_final_params.json`.
+- **Found by:** Pierre Bireaud, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** the text of section 1 names them (option A: no change to the code).
