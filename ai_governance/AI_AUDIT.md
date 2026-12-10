@@ -246,3 +246,51 @@ Each entry is a real mistake made by the AI assistant (Claude) during the projec
 - **How it was found:** the assistant ran the decided pipeline on one fold before the full grid and printed the number of epochs and the scores per target.
 - **Found by:** the AI assistant (08/12/2026), before the run on the group's setup.
 - **Fix:** Adrien chose to standardise the target as well (`TransformedTargetRegressor`, option A of prompt 16); notebook 04 prints the number of epochs of the final networks and scores the same networks without the target scaling as a control.
+
+## Flaw 29 - Grid edges of the neural network partly reported
+
+- **Stage:** notebook 04, section 5 (text and code written by the AI assistant)
+- **AI output:** "a learning rate of 0.001 on the lower edge in every case". Per fold, CD chose 0.01 (upper edge) in 4 folds and CL/CD in 2; the final `alpha` of CL/CD (1e-4, lower edge) was chosen in no fold; the largest network (128, 64) chosen for CD was not flagged, because `edge_note` ignores the architectures and is not applied to the final choices.
+- **How it was found:** Adrien Corboliou compared the per-fold choices printed in section 1 with the sentence of section 5.
+- **Found by:** Adrien Corboliou, using a second AI assistant as an independent reviewer; checked against the notebook outputs by the project's AI assistant (10/12/2026).
+- **Fix:** section 5 now lists the edges per target, per fold and for the final choice, and says what `edge_note` does not check.
+
+## Flaw 30 - A control presented as proof of the cause
+
+- **Stage:** notebook 04, section 3, and the report (text written by the AI assistant)
+- **AI output:** the control without target scaling "checks the reason of option A on all folds". Its parameters were chosen for the scaled model on all 5 folds (scores not nested), and for CD they include `alpha` = 1: with the unscaled target, this penalty dominates the squared error and the network predicts almost a constant (one-fold check: R² -0.0003 with the default threshold, 0.0000 with `tol` = 1e-9 and 143 epochs), so the control does not isolate the stopping threshold.
+- **How it was found:** Adrien Corboliou reran CD without scaling with `alpha` = 1 and 1e-4, with and without the stopping threshold.
+- **Found by:** Adrien Corboliou, using a second AI assistant as an independent reviewer; the one-fold runs were reproduced by the project's AI assistant (10/12/2026).
+- **Fix:** the control is described as not conclusive in the notebook and the report; the reason for the target scaling rests on the first one-fold test, stated as such.
+
+## Flaw 31 - Causes written as facts
+
+- **Stage:** notebook 04, section 5, the report and the slides (text written by the AI assistant)
+- **AI output:** the squared loss "pulls its predictions towards the high drag values"; "for the same reason" the network has the highest CD R²; "for CD the loss matters more than the model". No cell tests the first two; the polynomial also minimises a squared error and the R² gap is within the spread across folds; the untuned tree with the absolute criterion (0.0116) shows that the absolute loss alone is not enough.
+- **How it was found:** Adrien Corboliou looked for the cell that proves each "because".
+- **Found by:** Adrien Corboliou, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** written as hypotheses; the conclusion now says that the absolute loss combined with large leaves mattered more than the family of model, which the controls of notebook 02b support.
+
+## Flaw 32 - An unmeasured cause for the runtime
+
+- **Stage:** notebook 04, section 5 (text written by the AI assistant)
+- **AI output:** "the likely cause, not measured, is too many threads", and "6 and 15 min on the assistant's machine". The CL/CD grid took 3.5 times longer than CD with smaller networks, which a hardware cause would not explain; the assistant's times appear in no output.
+- **How it was found:** Adrien Corboliou compared the times of the three targets.
+- **Found by:** Adrien Corboliou, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** only the measured times are given; the cause is left open (the number of epochs per configuration is not kept).
+
+## Flaw 33 - A test described but absent from the notebook
+
+- **Stage:** notebook 04 header and the report (text written by the AI assistant)
+- **AI output:** "the network stopped after about 15 epochs with a negative R²" as the reason for option A, with no cell that shows it.
+- **How it was found:** Adrien Corboliou looked for the corresponding cell and reproduced 14 epochs with `alpha` = 1e-4.
+- **Found by:** Adrien Corboliou, using a second AI assistant as an independent reviewer (10/12/2026).
+- **Fix:** the header and the report say that this test was run by the assistant on one fold outside the notebooks (option A of prompt 19: text only, no new cell).
+
+## Flaw 34 - Universal approximation cited for the wrong activation
+
+- **Stage:** notebook 04, report and comprehension sheets (text written by the AI assistant)
+- **AI output:** "can approximate any continuous function" with Hornik (1989, 1991) as the reference, for a network using ReLU. These results concern bounded activations; ReLU is not bounded.
+- **How it was found:** Adrien Corboliou checked the hypotheses of the cited theorems against the activation used.
+- **Found by:** Adrien Corboliou, using a second AI assistant as an independent reviewer; reference checked by the project's AI assistant (10/12/2026).
+- **Fix:** Leshno, Lin, Pinkus and Schocken (1993), Neural Networks 6(6), 861-867: a network with a non-polynomial activation (ReLU included) can approximate any continuous function; Hornik kept as the earlier result for bounded activations.

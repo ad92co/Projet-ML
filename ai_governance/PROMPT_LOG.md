@@ -451,3 +451,19 @@ Kept for transparency; they are smaller steps of the same work.
 
 - **What came back:** notebook 06 (random-row folds against shape-grouped folds on the training rows for the polynomial and gradient boosting, our test R² next to Kulkarni's, error by angle and by thickness and camber quartiles, CD-spike rows among the largest errors, the 10 worst shapes). After the first run, the worst shapes turned out to have almost no spike rows; the assistant added one descriptive check on the training rows only (are high CD values reproducible across files of the same shape and angle?) to answer the question of Clement's decision.
 - **What we kept, changed or rejected, and why:** kept. A random split inflates the scores of gradient boosting but not of the polynomial; the largest errors come from high-drag values that are mostly not reproducible for identical inputs (64% of the cases).
+
+### Prompt 19 - Audit of the neural network (notebook 04)
+
+- **Member:** Adrien Corboliou
+- **Module:** 3 - Advanced models
+- **Tool and date:** Claude (Anthropic), 10/12/2026. The audit itself was made with a second AI assistant used as an independent reviewer, following the method given by the project's assistant (trace every sentence to an output, read the documentation of `MLPRegressor` and `TransformedTargetRegressor`, list unmeasured causes, check the grid edges and the control).
+- **Goal:** find the AI's mistakes in notebook 04 and decide how to fix them.
+- **How the prompt was built:** the project's assistant checked each finding against the notebook outputs and reproduced the one-fold runs (flaws 29 to 34), then proposed two fixes: A text only (notebook, report, slides, sheets), B the same plus a new cell reproducing the one-fold runs. Adrien answered:
+
+  ```
+  Found by mets avec une autre IA
+  Pour la correction : option A
+  ```
+
+- **What came back:** notebook 04 text corrected (edges per fold, control described as not conclusive, causes as hypotheses, runtime without cause, first test stated as outside the notebook, Leshno et al. 1993), same corrections in the report, the slides and the comprehension sheets. No rerun.
+- **What we kept, changed or rejected, and why:** kept all six findings; option A because the report is due the same evening.
